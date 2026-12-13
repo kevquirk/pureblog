@@ -21,8 +21,8 @@ if ($requestPath === 'api' || str_starts_with($requestPath, 'api/')) {
     exit;
 }
 
-$queryString = $_SERVER['QUERY_STRING'] ?? '';
-$cacheKey = $queryString !== '' ? $requestPathWithSlash . '?' . $queryString : $requestPathWithSlash;
+$pageParam = filter_var($_GET['page'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 2]]);
+$cacheKey = $pageParam !== false && $pageParam !== null ? $requestPathWithSlash . '?page=' . $pageParam : $requestPathWithSlash;
 if (!cache_should_bypass($config)) {
     $cached = cache_read($cacheKey);
     if ($cached !== null) {
@@ -104,6 +104,9 @@ if ($isTag && $tagSlug !== '') {
             }
             return false;
         }));
+    }
+    if (!$tagPosts) {
+        http_response_code(404);
     }
 }
 

@@ -73,11 +73,20 @@ function get_login_failure_state(string $ip): array
 function record_login_failure(string $ip): array
 {
     $file = PUREBLOG_DATA_PATH . '/login-failures.json';
+    if (!is_dir(PUREBLOG_DATA_PATH)) {
+        mkdir(PUREBLOG_DATA_PATH, 0755, true);
+    }
+
+    $fp = fopen($file, 'c+');
     $data = [];
-    if (is_file($file)) {
-        $decoded = json_decode((string) @file_get_contents($file), true);
-        if (is_array($decoded)) {
-            $data = $decoded;
+    if ($fp !== false) {
+        flock($fp, LOCK_EX);
+        $raw = stream_get_contents($fp);
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $data = $decoded;
+            }
         }
     }
 
@@ -96,10 +105,16 @@ function record_login_failure(string $ip): array
     }
     $data[$ip] = $entry;
 
-    if (!is_dir(PUREBLOG_DATA_PATH)) {
-        mkdir(PUREBLOG_DATA_PATH, 0755, true);
+    if ($fp !== false) {
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, (string) json_encode($data, JSON_PRETTY_PRINT));
+        fflush($fp);
+        flock($fp, LOCK_UN);
+        fclose($fp);
+    } else {
+        file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT), LOCK_EX);
     }
-    file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT), LOCK_EX);
 
     return [
         'failures'      => (int) $entry['failures'],
@@ -245,8 +260,11 @@ function maybe_restore_admin_from_cookie(): void
         return;
     }
 
+    unset($tokens[$selector]);
+    file_put_contents($file, json_encode($tokens, JSON_PRETTY_PRINT), LOCK_EX);
     session_regenerate_id(true);
     $_SESSION['is_admin'] = true;
+    set_remember_me_cookie();
 }
 
 function require_admin_login(): void

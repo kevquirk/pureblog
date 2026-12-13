@@ -9,6 +9,11 @@ if (is_installed()) {
     exit;
 }
 
+if (is_file(PUREBLOG_DATA_PATH . '/.installed') || glob(PUREBLOG_POSTS_PATH . '/*.md')) {
+    http_response_code(403);
+    exit('Pure Blog is already installed. Restore config/config.php instead of running setup again.');
+}
+
 $config = default_config();
 $errors = [];
 $values = [

@@ -14,8 +14,10 @@ $pageTitle = $pageTitle ?? ($page['title'] ?? t('frontend.page_not_found'));
 $metaDescription = $metaDescription ?? (!empty($page['description']) ? $page['description'] : '');
 $blogFeedHidden = (($config['blog_page_slug'] ?? '') === '__hidden__');
 $searchPageSlug = trim((string) ($config['search_page_slug'] ?? 'search'));
-start_admin_session();
-maybe_restore_admin_from_cookie();
+if (!empty($_COOKIE[session_name()]) || !empty($_COOKIE[get_remember_me_cookie_name()])) {
+    start_admin_session();
+    maybe_restore_admin_from_cookie();
+}
 $isAdminLoggedIn = is_admin_logged_in();
 
 ?>

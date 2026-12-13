@@ -24,6 +24,15 @@ function save_config(array $config): bool
         if (function_exists('load_config')) {
             load_config(true);
         }
+        if (!empty($config['admin_password_hash'])) {
+            if (!is_dir(PUREBLOG_DATA_PATH)) {
+                @mkdir(PUREBLOG_DATA_PATH, 0755, true);
+            }
+            $installedMarker = PUREBLOG_DATA_PATH . '/.installed';
+            if (!is_file($installedMarker)) {
+                @file_put_contents($installedMarker, '');
+            }
+        }
     }
     return $saved;
 }

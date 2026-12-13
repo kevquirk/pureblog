@@ -9,6 +9,11 @@ $config = load_config();
 $type = trim((string) ($_GET['type'] ?? ''));
 $slug = trim((string) ($_GET['slug'] ?? ($_GET['amp;slug'] ?? '')));
 
+if (!in_array($type, ['', 'home', 'post', 'page'], true) || mb_strlen($slug) > 200) {
+    http_response_code(404);
+    exit;
+}
+
 $post = null;
 $page = null;
 
@@ -43,7 +48,8 @@ if ($slug !== '') {
             $title = $slug;
         }
     } else {
-        $title = $slug;
+        http_response_code(404);
+        exit;
     }
 } else {
     $siteDesc = trim((string) ($config['site_description'] ?? ''));
