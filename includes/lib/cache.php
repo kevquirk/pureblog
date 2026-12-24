@@ -60,7 +60,12 @@ function cache_write(string $key, string $content, string $ext = 'html'): void
     } else {
         $content .= "\n<!-- Cached at " . $timestamp . ' -->';
     }
-    file_put_contents(get_cache_file_path($key, $ext), $content, LOCK_EX);
+    $path = get_cache_file_path($key, $ext);
+    $tmpPath = $path . '.' . bin2hex(random_bytes(6)) . '.tmp';
+    if (file_put_contents($tmpPath, $content) === strlen($content) && @rename($tmpPath, $path)) {
+        return;
+    }
+    @unlink($tmpPath);
 }
 
 function cache_clear(): void
