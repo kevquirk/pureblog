@@ -632,7 +632,11 @@ function social_sync_locked(?int $now = null): int
     if (personal_photo_gallery_job_enabled()) personal_photo_gallery_sync_social_archive($archiveId, true, false);
     social_prune_unreferenced_media($archiveId);
     plus_database()->prepare('UPDATE plus_social_connection SET last_sync_at=?,last_error=\'\',updated_at=? WHERE id=1')->execute([$now, $now]);
-    social_schedule_sync($now + 300);
+    // Local event sources can wake the CLI directly. Explicit sync requests
+    // and the initial connection still run in either mode.
+    if (getenv('PUREBLOG_SOCIAL_EVENT_MODE') !== '1') {
+        social_schedule_sync($now + 300);
+    }
     cache_clear();
     return count($seen);
 }

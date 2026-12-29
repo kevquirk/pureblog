@@ -144,7 +144,13 @@ try {
         ->execute([social_active_archive_id(), 'https://media.example/stale.jpg', 'https://blog.example/content/media/social/stale.jpg', 1000]);
 
     $statusGeneration = 2;
+    $syncCount = static fn(): int => (int) plus_database()->query("SELECT COUNT(*) FROM plus_jobs WHERE type='social.sync'")->fetchColumn();
+    $before = $syncCount();
+    social_test_assert($before > 0, 'Periodic mode did not queue social sync.');
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
     social_test_assert(social_sync(1300) === 1, 'Updated status synchronization count is wrong.');
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE');
+    social_test_assert($syncCount() === $before, 'Event mode scheduled another poll.');
     $statuses = social_statuses();
     social_test_assert(count($statuses) === 1 && $statuses[0]['content_text'] === 'Edited status', 'Remote updates and deletions were not reconciled.');
     social_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_social_media')->fetchColumn() === 0, 'Unreferenced social media mapping was not evicted.');
