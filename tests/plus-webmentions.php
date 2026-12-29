@@ -44,16 +44,28 @@ try {
 
     $target = webmention_target_resource('http://localhost/demo');
     webmention_test_assert($target['type'] === 'page' && $target['slug'] === 'demo', 'Published local target was not resolved.');
-    try {
-        webmention_target_resource('http://localhost/demo/');
-        throw new RuntimeException('Non-canonical target URL accepted.');
-    } catch (WebmentionProtocolException) {
+    foreach (['demo//', '/demo', 'demo/child', 'demo/?query=1', '%64emo/', 'demo%2F'] as $path) {
+        try {
+            webmention_target_resource('http://localhost/' . $path);
+            throw new RuntimeException('Non-canonical target URL accepted: ' . $path);
+        } catch (WebmentionProtocolException) {
+        }
     }
-    try {
-        webmention_receive('http://localhost/demo#source', 'http://localhost/demo#target', '192.0.2.10', 900);
-        throw new RuntimeException('Source and target for the same resource were accepted.');
-    } catch (WebmentionProtocolException) {
+    foreach (['demo', 'demo/'] as $path) {
+        try {
+            webmention_receive('http://localhost/demo#source', 'http://localhost/' . $path . '#target', '192.0.2.10', 900);
+            throw new RuntimeException('Source and target for the same resource were accepted.');
+        } catch (WebmentionProtocolException) {
+        }
     }
+
+    $bookmark = webmention_receive('https://social.example/bookmark', 'http://localhost/demo/', '192.0.2.10', 910);
+    webmention_test_assert($bookmark['target_url'] === 'http://localhost/demo/', 'Target lost its trailing slash.');
+    $html = ['ok' => true, 'status' => 200, 'content_type' => 'text/html',
+        'body' => '<a class="u-bookmark-of" href="http://localhost/demo/">Demo</a>'];
+    webmention_verify((int) $bookmark['id'], static fn(string $url): array => $html, 920);
+    webmention_test_assert(webmention_get((int) $bookmark['id'])['status'] === 'verified', 'Bookmark failed verification.');
+    webmention_test_assert(webmention_extract($bookmark['source_url'], 'http://localhost/demo', $html) === null, 'Inexact backlink accepted.');
 
     $received = webmention_receive('https://social.example/notification', 'http://localhost/demo', '192.0.2.10', 950);
     webmention_test_assert($received['status'] === 'pending' && $received['target_slug'] === 'demo', 'Webmention request was not accepted for verification.');
