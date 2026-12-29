@@ -89,7 +89,8 @@ function webmention_target_resource(string $target): array
     }
     $canonical = indieauth_base_url() . '/' . rawurlencode($slug);
     $withoutFragment = preg_replace('/#.*$/', '', $target) ?? $target;
-    if (!hash_equals($canonical, $withoutFragment)) {
+    // Keep the submitted spelling for exact backlink verification.
+    if ($withoutFragment !== $canonical && $withoutFragment !== $canonical . '/') {
         throw new WebmentionProtocolException('The target URL is not canonical for this site.');
     }
     return ['type' => $post !== null ? 'post' : 'page', 'slug' => $slug, 'url' => $target];
@@ -114,7 +115,7 @@ function webmention_receive(string $source, string $target, string $senderIp = '
     $resource = webmention_target_resource($target);
     $sourceResource = preg_replace('/#.*$/', '', $source) ?? $source;
     $targetResource = preg_replace('/#.*$/', '', $target) ?? $target;
-    if (hash_equals($sourceResource, $targetResource)) {
+    if (rtrim($sourceResource, '/') === rtrim($targetResource, '/')) {
         throw new WebmentionProtocolException('Source and target must be different URLs.');
     }
     $now ??= time();

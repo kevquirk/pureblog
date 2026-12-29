@@ -4,6 +4,8 @@ Pure Blog Plus advertises a local Webmention endpoint from every public page. Ot
 can notify it when they link to a published post or page without involving a hosted
 commenting or Webmention service.
 
+Published post and page URLs are accepted with or without a single trailing slash. The source must link to the exact submitted form.
+
 The endpoint accepts `source` and `target` form fields. It validates the local target
 synchronously, stores the request in the private Plus SQLite database, and returns `202`
 before source verification. Verification runs through the local Plus job queue.
