@@ -14,11 +14,6 @@ final class MicropubProtocolException extends RuntimeException
     }
 }
 
-function micropub_endpoint_url(): string
-{
-    return indieauth_endpoint_url('micropub/index.php');
-}
-
 function micropub_media_endpoint_url(): string
 {
     return indieauth_endpoint_url('micropub/media.php');

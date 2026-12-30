@@ -1,7 +1,7 @@
 # Media and gallery settings
 
 Storage, image assistance and gallery operations are built into the CMS.
-The settings URL remains stable. Older configuration is read without a write. The next settings save persists the fixed media choices, gallery switch and settings. Local storage
+Open /admin/settings-media.php to configure storage, image assistance and the gallery. Before upgrading to .13, persist the media settings with .12 and keep a copy of the previous configuration. Local storage
 is always available. Using an external service requires explicit configuration.
 
 ## Standalone behavior
@@ -89,5 +89,5 @@ A published article or page takes precedence over the configured gallery path.
 Verification:
 
 ```sh
-php tests/plus-plugins-media.php
+php tests/plus-media.php
 ```

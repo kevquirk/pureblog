@@ -1113,11 +1113,6 @@ function personal_photo_gallery_render_items(array $items, bool $firstPage = fal
     return $html;
 }
 
-function personal_photo_gallery_route_matches(string $requestPath): bool
-{
-    return $requestPath === '/' . personal_photo_gallery_settings()['route'];
-}
-
 function personal_photo_gallery_set_visibility(string $assetKey, ?string $visibility): void
 {
     if (preg_match('/^[a-f0-9]{32,64}$/', $assetKey) !== 1 || !in_array($visibility, [null, 'visible', 'hidden'], true)) {

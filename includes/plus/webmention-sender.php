@@ -183,11 +183,6 @@ function webmention_sender_reconcile_references(string $sourceUrl, array $curren
     }
 }
 
-function webmention_sender_failure_count(): int
-{
-    return (int) plus_database()->query('SELECT COUNT(*) FROM plus_webmention_actionable_failures')->fetchColumn();
-}
-
 function webmention_sender_reconcile_all_references(?array $documents = null): int
 {
     $database = plus_database();

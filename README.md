@@ -25,7 +25,7 @@ delete Markdown posts and to upload media without a hosted publishing service. T
 [Webmention support](docs/webmentions.md) sends reactions and verifies incoming ones in the
 private admin inbox without an external Webmention service. Public comments and reactions
 remain private moderation data and are not rendered as public comments.
-The [built-in media pipeline](docs/plugins.md) keeps local media as the standalone default
+The [built-in media pipeline](docs/media.md) keeps local media as the standalone default
 and lets an owner explicitly select optional storage and alt-text providers.
 The optional [social connector](docs/social-connector.md) connects one GTS Light
 account through OAuth, uses the shared Social archive, and can announce selected

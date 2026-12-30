@@ -104,7 +104,7 @@ Run the isolated mapping and authorization contract with:
 
 ```sh
 php tests/plus-micropub.php
-php tests/plus-plugins-media.php
+php tests/plus-media.php
 ```
 
 The test covers form and JSON parsing, reserved commands, articles, notes, OutPost-style

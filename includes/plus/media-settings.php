@@ -5,51 +5,51 @@ declare(strict_types=1);
 // Form fields only. Keep the existing config keys so upgrades preserve credentials.
 const PLUS_MEDIA_FIELDS = [
     'local-media' => [
-        'name_key' => 'admin.settings.plugins.bundled.local_media.name',
-        'description_key' => 'admin.settings.plugins.bundled.local_media.description',
+        'name_key' => 'admin.settings.media.bundled.local_media.name',
+        'description_key' => 'admin.settings.media.bundled.local_media.description',
         'settings' => [],
     ],
     's3-media' => [
-        'name_key' => 'admin.settings.plugins.bundled.s3_media.name',
-        'description_key' => 'admin.settings.plugins.bundled.s3_media.description',
+        'name_key' => 'admin.settings.media.bundled.s3_media.name',
+        'description_key' => 'admin.settings.media.bundled.s3_media.description',
         'settings' => [
-            'endpoint' => ['type' => 'url', 'label' => 'S3 endpoint', 'label_key' => 'admin.settings.plugins.bundled.s3_media.endpoint', 'default' => ''],
-            'region' => ['type' => 'text', 'label' => 'Region', 'label_key' => 'admin.settings.plugins.bundled.s3_media.region', 'default' => 'auto'],
-            'bucket' => ['type' => 'text', 'label' => 'Bucket', 'label_key' => 'admin.settings.plugins.bundled.s3_media.bucket', 'default' => ''],
-            'access_key' => ['type' => 'text', 'label' => 'Access key', 'label_key' => 'admin.settings.plugins.bundled.s3_media.access_key', 'default' => ''],
-            'secret_key' => ['type' => 'password', 'label' => 'Secret key', 'label_key' => 'admin.settings.plugins.bundled.s3_media.secret_key', 'default' => ''],
-            'public_base_url' => ['type' => 'url', 'label' => 'Public media URL', 'label_key' => 'admin.settings.plugins.bundled.s3_media.public_base_url', 'default' => ''],
+            'endpoint' => ['type' => 'url', 'label' => 'S3 endpoint', 'label_key' => 'admin.settings.media.bundled.s3_media.endpoint', 'default' => ''],
+            'region' => ['type' => 'text', 'label' => 'Region', 'label_key' => 'admin.settings.media.bundled.s3_media.region', 'default' => 'auto'],
+            'bucket' => ['type' => 'text', 'label' => 'Bucket', 'label_key' => 'admin.settings.media.bundled.s3_media.bucket', 'default' => ''],
+            'access_key' => ['type' => 'text', 'label' => 'Access key', 'label_key' => 'admin.settings.media.bundled.s3_media.access_key', 'default' => ''],
+            'secret_key' => ['type' => 'password', 'label' => 'Secret key', 'label_key' => 'admin.settings.media.bundled.s3_media.secret_key', 'default' => ''],
+            'public_base_url' => ['type' => 'url', 'label' => 'Public media URL', 'label_key' => 'admin.settings.media.bundled.s3_media.public_base_url', 'default' => ''],
         ],
     ],
     'openai-alt-text' => [
-        'name_key' => 'admin.settings.plugins.bundled.openai_alt.name',
-        'description_key' => 'admin.settings.plugins.bundled.openai_alt.description',
+        'name_key' => 'admin.settings.media.bundled.openai_alt.name',
+        'description_key' => 'admin.settings.media.bundled.openai_alt.description',
         'settings' => [
-            'api_key' => ['type' => 'password', 'label' => 'API key', 'label_key' => 'admin.settings.plugins.bundled.openai_alt.api_key', 'default' => ''],
-            'model' => ['type' => 'text', 'label' => 'Model', 'label_key' => 'admin.settings.plugins.bundled.openai_alt.model', 'default' => 'gpt-5.5'],
-            'language' => ['type' => 'text', 'label' => 'Output language', 'label_key' => 'admin.settings.plugins.bundled.openai_alt.language', 'default' => 'English'],
+            'api_key' => ['type' => 'password', 'label' => 'API key', 'label_key' => 'admin.settings.media.bundled.openai_alt.api_key', 'default' => ''],
+            'model' => ['type' => 'text', 'label' => 'Model', 'label_key' => 'admin.settings.media.bundled.openai_alt.model', 'default' => 'gpt-5.5'],
+            'language' => ['type' => 'text', 'label' => 'Output language', 'label_key' => 'admin.settings.media.bundled.openai_alt.language', 'default' => 'English'],
         ],
     ],
     'personal-photo-gallery' => [
-        'name_key' => 'admin.settings.plugins.bundled.photo_gallery.name',
-        'description_key' => 'admin.settings.plugins.bundled.photo_gallery.description',
+        'name_key' => 'admin.settings.media.bundled.photo_gallery.name',
+        'description_key' => 'admin.settings.media.bundled.photo_gallery.description',
         'settings' => [
             'route' => [
                 'type' => 'text', 'label' => 'Public path',
-                'label_key' => 'admin.settings.plugins.bundled.photo_gallery.route', 'default' => 'gallery',
+                'label_key' => 'admin.settings.media.bundled.photo_gallery.route', 'default' => 'gallery',
             ],
             'title' => [
                 'type' => 'text', 'label' => 'Gallery title',
-                'label_key' => 'admin.settings.plugins.bundled.photo_gallery.title', 'default' => '',
+                'label_key' => 'admin.settings.media.bundled.photo_gallery.title', 'default' => '',
             ],
             'page_size' => [
                 'type' => 'select', 'label' => 'Photos per page',
-                'label_key' => 'admin.settings.plugins.bundled.photo_gallery.page_size', 'default' => '24',
+                'label_key' => 'admin.settings.media.bundled.photo_gallery.page_size', 'default' => '24',
                 'options' => ['24' => '24', '36' => '36'],
             ],
             'positive_tags' => [
                 'type' => 'text', 'label' => 'Personal-photo tags',
-                'label_key' => 'admin.settings.plugins.bundled.photo_gallery.positive_tags', 'default' => '',
+                'label_key' => 'admin.settings.media.bundled.photo_gallery.positive_tags', 'default' => '',
             ],
         ],
     ],
@@ -73,10 +73,10 @@ function plus_openai_settings(string $purpose, ?array $config = null): array
     return plus_media_settings('openai-alt-text', $config);
 }
 
-function plus_media_label(array $plugin, string $field): string
+function plus_media_label(array $section, string $field): string
 {
-    $key = trim((string) ($plugin[$field . '_key'] ?? ''));
-    return $key !== '' ? t($key) : (string) ($plugin[$field] ?? '');
+    $key = trim((string) ($section[$field . '_key'] ?? ''));
+    return $key !== '' ? t($key) : (string) ($section[$field] ?? '');
 }
 
 function plus_media_setting_label(array $definition, string $fallback): string
@@ -88,13 +88,13 @@ function plus_media_setting_label(array $definition, string $fallback): string
 function plus_media_settings(string $id, ?array $config = null): array
 {
     $config ??= load_config();
-    $plugin = PLUS_MEDIA_FIELDS[$id] ?? null;
-    if ($plugin === null) {
+    $section = PLUS_MEDIA_FIELDS[$id] ?? null;
+    if ($section === null) {
         return [];
     }
     $saved = (array) ($config['media']['settings'][$id] ?? []);
     $result = [];
-    foreach ($plugin['settings'] as $key => $definition) {
+    foreach ($section['settings'] as $key => $definition) {
         $result[$key] = array_key_exists($key, $saved) ? $saved[$key] : ($definition['default'] ?? '');
     }
     return $result;
@@ -116,15 +116,15 @@ function plus_prepare_media_configuration(array $currentConfig, array $input): a
         if ($providerId === '' && $capability !== 'media.storage') continue;
         $allowed = $capability === 'media.storage' ? ['local-media', 's3-media'] : ['openai-alt-text'];
         if (!in_array($providerId, $allowed, true)) {
-            $errors[] = ['code' => 'provider', 'field' => $capability, 'plugin' => $providerId];
+            $errors[] = ['code' => 'provider', 'field' => $capability, 'section' => $providerId];
         }
     }
 
     $settings = (array) ($currentConfig['media']['settings'] ?? []);
-    foreach ($sections as $id => $plugin) {
+    foreach ($sections as $id => $section) {
         $submitted = (array) ($input['settings'][$id] ?? []);
         $current = (array) ($settings[$id] ?? []);
-        foreach ($plugin['settings'] as $key => $definition) {
+        foreach ($section['settings'] as $key => $definition) {
             $type = (string) $definition['type'];
             $value = $type === 'checkbox' ? !empty($submitted[$key]) : trim((string) ($submitted[$key] ?? ''));
             if ($type === 'password' && $value === '' && isset($current[$key])) $value = $current[$key];
@@ -136,11 +136,11 @@ function plus_prepare_media_configuration(array $currentConfig, array $input): a
             }
             $isSelected = $id === $storageProvider || $id === $altProvider || $id === $photoProvider;
             if ($isSelected && $value === '') {
-                $errors[] = ['code' => 'required', 'field' => plus_media_setting_label($definition, $key), 'plugin' => plus_media_label($plugin, 'name')];
+                $errors[] = ['code' => 'required', 'field' => plus_media_setting_label($definition, $key), 'section' => plus_media_label($section, 'name')];
             }
             if ($value !== '' && $type === 'url'
                 && (!filter_var($value, FILTER_VALIDATE_URL) || parse_url($value, PHP_URL_SCHEME) !== 'https')) {
-                $errors[] = ['code' => 'url', 'field' => plus_media_setting_label($definition, $key), 'plugin' => plus_media_label($plugin, 'name')];
+                $errors[] = ['code' => 'url', 'field' => plus_media_setting_label($definition, $key), 'section' => plus_media_label($section, 'name')];
             }
             $settings[$id][$key] = $value;
         }

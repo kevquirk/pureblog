@@ -6,7 +6,7 @@ require __DIR__ . '/bootstrap.php';
 
 $config = load_config();
 if (!personal_photo_gallery_enabled($config)) {
-    header('Location: ' . base_path() . '/admin/settings-plugins.php');
+    header('Location: ' . base_path() . '/admin/settings-media.php');
     exit;
 }
 

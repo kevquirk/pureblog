@@ -82,8 +82,7 @@ try {
     $config['media']['settings']['personal-photo-gallery']['positive_tags'] = 'fotografie, wandern';
     $GLOBALS['_pureblog_photo_gallery_config'] = $config;
     photo_gallery_assert(personal_photo_gallery_enabled($config), 'Enabled gallery was not recognized.');
-    photo_gallery_assert(personal_photo_gallery_enabled($config) && personal_photo_gallery_route_matches('/gallery')
-        && !personal_photo_gallery_route_matches('/photos'), 'The fast gallery route matcher does not follow the configured route.');
+    photo_gallery_assert(personal_photo_gallery_settings()['route'] === 'gallery', 'Unexpected gallery route.');
 
     $legacy = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $legacy->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);

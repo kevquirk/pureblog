@@ -61,7 +61,7 @@ upstream_396_assert(!is_file(dirname(__DIR__) . '/upgrade-notice.json'), 'Retire
 upstream_396_assert(!function_exists('create_site_backup_zip'), 'The browser backup archive path was included.');
 upstream_396_assert(!array_key_exists('community', default_config()), 'The retired PureComments configuration was included.');
 $version = trim((string) file_get_contents(dirname(__DIR__) . '/VERSION'));
-upstream_396_assert($version === '3.9.6-plus.12', 'The Plus source identity does not name the integrated upstream baseline.');
+upstream_396_assert($version === '3.9.6-plus.13', 'The Plus source identity does not name the integrated upstream baseline.');
 
 foreach (['index.php','feed.php','feed/index.php','sitemap.php','page.php','post.php','404.php','admin/preview.php','includes/plus/capabilities.php'] as $removed) {
     upstream_396_assert(!file_exists(dirname(__DIR__) . '/' . $removed), 'Unexpected duplicate runtime ' . $removed);

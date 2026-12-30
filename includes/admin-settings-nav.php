@@ -9,7 +9,7 @@ $settingsItems = [
     '/admin/settings-site.php'    => ['label' => t('admin.settings.nav.site'),    'icon' => 'globe'],
     '/admin/settings-theme.php'   => ['label' => t('admin.settings.nav.theme'),   'icon' => 'paintbrush'],
     '/admin/settings-css.php'     => ['label' => t('admin.settings.nav.css'),     'icon' => 'braces'],
-    '/admin/settings-plugins.php' => ['label' => t('admin.settings.nav.plugins'), 'icon' => 'toggle-right'],
+    '/admin/settings-media.php' => ['label' => t('admin.settings.nav.media'), 'icon' => 'toggle-right'],
     '/admin/settings-social.php'  => ['label' => t('admin.settings.nav.social'),  'icon' => 'globe'],
     '/admin/settings-user.php'    => ['label' => t('admin.settings.nav.user'),    'icon' => 'user'],
 ];

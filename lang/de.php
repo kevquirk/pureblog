@@ -506,7 +506,7 @@ return [
                 'site'    => 'Blog',
                 'theme'   => 'Design', // ENGLISH PLACEHOLDER
                 'css'     => 'CSS',
-                'plugins' => 'Medien und Galerie',
+                'media' => 'Medien und Galerie',
                 'social'  => 'Social',
                 'user'    => 'Benutzer',
                 'updates' => 'Updates',
@@ -647,49 +647,13 @@ return [
 
             'theme' => [
                 'page_title'          => 'Theme-Einstellungen – Pure Blog',
-                'heading'             => 'Theme- & Layout-Einstellungen',
+                'heading'             => 'Schrift und Farbmodus',
                 'notice_updated'      => 'Einstellungen aktualisiert.',
-                'notice_theme_applied'=> 'Theme applied.', // ENGLISH PLACEHOLDER
-                'notice_theme_created'=> 'Theme created and saved to your collection.', // ENGLISH PLACEHOLDER
-                'notice_theme_imported'=> 'Theme imported successfully.', // ENGLISH PLACEHOLDER
-                'notice_theme_deleted'=> 'Theme deleted.', // ENGLISH PLACEHOLDER
-                'notice_preview_exited'=> 'Theme preview exited.', // ENGLISH PLACEHOLDER
                 'error_save'          => 'Einstellungen konnten nicht gespeichert werden.',
                 'error_font'          => 'Schriftart muss „sans”, „serif” oder „mono” sein.',
                 'error_admin_font'    => 'Admin-Schriftart muss „sans”, „serif” oder „mono” sein.',
                 'error_admin_color'   => 'Admin-Farbmodus muss „light”, „dark” oder „auto” sein.',
                 'error_color_mode'    => 'Farbmodus muss „light”, „dark” oder „auto” sein.',
-                'error_post_layout'   => 'Beitragslisten-Layout muss „excerpt”, „full” oder „archive” sein.',
-                'error_theme_name'    => 'Please enter a valid theme name.', // ENGLISH PLACEHOLDER
-                'error_theme_folder'  => 'Unable to create themes directory.', // ENGLISH PLACEHOLDER
-                'error_theme_save'    => 'Unable to save theme file.', // ENGLISH PLACEHOLDER
-                'error_theme_upload'  => 'Failed to upload theme file.', // ENGLISH PLACEHOLDER
-                'error_theme_invalid' => 'Invalid JSON theme file format.', // ENGLISH PLACEHOLDER
-                'error_theme_not_found'=> 'Theme not found.', // ENGLISH PLACEHOLDER
-                'error_theme_delete'  => 'Unable to delete theme.', // ENGLISH PLACEHOLDER
-                'error_theme_empty'   => 'Please provide colour values for light mode, dark mode, or both.', // ENGLISH PLACEHOLDER
-                'error_theme_light_incomplete' => 'Please fill in all colour fields for light mode, or leave them all blank.', // ENGLISH PLACEHOLDER
-                'error_theme_dark_incomplete'  => 'Please fill in all colour fields for dark mode, or leave them all blank.', // ENGLISH PLACEHOLDER
-                'section_themes'      => 'Themes', // ENGLISH PLACEHOLDER
-                'themes_intro'        => 'Choose a theme from your collection, create your own, or {link} to learn more.', // ENGLISH PLACEHOLDER
-                'docs_link'           => 'read the documentation', // ENGLISH PLACEHOLDER
-                'active'              => 'Active', // ENGLISH PLACEHOLDER
-                'custom'              => 'Custom', // ENGLISH PLACEHOLDER
-                'apply'               => 'Apply', // ENGLISH PLACEHOLDER
-                'preview'             => 'Preview', // ENGLISH PLACEHOLDER
-                'previewing'          => 'Previewing Theme', // ENGLISH PLACEHOLDER
-                'preview_admin_only'  => 'Visible only to you', // ENGLISH PLACEHOLDER
-                'exit_preview'        => 'Exit Preview', // ENGLISH PLACEHOLDER
-                'delete_confirm'      => 'Are you sure you want to delete this custom theme?', // ENGLISH PLACEHOLDER
-                'section_creator'     => 'Theme Creator', // ENGLISH PLACEHOLDER
-                'creator_title'       => 'Theme Creator', // ENGLISH PLACEHOLDER
-                'creator_tip'         => 'Create a custom theme by providing a name and hex colour codes.', // ENGLISH PLACEHOLDER
-                'theme_name'          => 'Theme name', // ENGLISH PLACEHOLDER
-                'save_theme'          => 'Save theme', // ENGLISH PLACEHOLDER
-                'section_import'      => 'Import Theme', // ENGLISH PLACEHOLDER
-                'import_file_label'   => 'Import theme file', // ENGLISH PLACEHOLDER
-                'import_file_tip'     => '.json theme files', // ENGLISH PLACEHOLDER
-                'import_button'       => 'Import theme', // ENGLISH PLACEHOLDER
                 'section_fonts'       => 'Schriftart-Einstellungen',
                 'site_font'           => 'Blog-Schriftart',
                 'admin_font'          => 'Admin-Schriftart',
@@ -699,17 +663,6 @@ return [
                 'color_light'         => 'Hell',
                 'color_dark'          => 'Dunkel',
                 'color_auto'          => 'Auto',
-                'light_mode'          => 'Helles Design',
-                'dark_mode'           => 'Dunkles Design',
-                'color_background'    => 'Hintergrundfarbe',
-                'color_text'          => 'Textfarbe',
-                'color_accent'        => 'Akzentfarbe',
-                'color_border'        => 'Rahmenfarbe',
-                'color_accent_bg'     => 'Akzenthintergrund',
-                'section_post_layout' => 'Beitragslisten-Layout',
-                'layout_excerpt'      => 'Beitragsauszug',
-                'layout_full'         => 'Ganzer Beitrag',
-                'layout_archive'      => 'Datum & Titel',
             ],
 
 
@@ -728,7 +681,7 @@ return [
             ],
 
 
-            'plugins' => [
+            'media' => [
                 'page_title' => 'Medien und Galerie – Pure Blog Plus',
                 'heading' => 'Medien und Galerie',
                 'intro' => 'Wähle die mitgelieferten Provider für diese Website. Lokale Medien funktionieren weiterhin ohne externen Dienst.',
@@ -742,7 +695,7 @@ return [
                 'notice_saved' => 'Medieneinstellungen aktualisiert.',
                 'error_save' => 'Medieneinstellungen konnten nicht gespeichert werden.',
                 'error_provider' => 'Der ausgewählte Provider ist ungültig oder deaktiviert.',
-                'error_required' => '{field} ist für {plugin} erforderlich.',
+                'error_required' => '{field} ist für {section} erforderlich.',
                 'error_url' => '{field} muss eine gültige HTTPS-URL sein.',
                 'secret_preserved' => 'Leer lassen, um das gespeicherte Geheimnis beizubehalten.',
                 'bundled' => [

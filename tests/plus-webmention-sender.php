@@ -371,7 +371,7 @@ try {
         $deliveryAfterFailure['status'] === 'failed' && (int) $deliveryAfterFailure['delivered_at'] === 1013,
         'A later failure erased the proof of an earlier successful delivery.'
     );
-    sender_test_assert(webmention_sender_failure_count() === 3, 'Current delivery failures were not derived from delivery lifecycle state.');
+    sender_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_webmention_actionable_failures')->fetchColumn() === 3, 'Current delivery failures were not derived from delivery lifecycle state.');
 
     $rescheduled = webmention_sender_schedule_content('post', [
         'title' => 'Source', 'slug' => 'source', 'status' => 'published', 'content' => 'No links remain.',
@@ -379,13 +379,13 @@ try {
     sender_test_assert(count($rescheduled) === 1, 'Link removal rescheduled a target that had never accepted a Webmention.');
     sender_test_assert((int) webmention_sender_get((int) $privateDelivery['id'])['referenced'] === 0, 'Removed failed target remained current.');
     sender_test_assert((int) webmention_sender_get((int) $delivery['id'])['referenced'] === 0, 'Removed delivered target remained current.');
-    sender_test_assert(webmention_sender_failure_count() === 0, 'Removed never-delivered target remained an actionable failure.');
+    sender_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_webmention_actionable_failures')->fetchColumn() === 0, 'Removed never-delivered target remained an actionable failure.');
     sender_test_assert(webmention_sender_reconcile_all_references([[
         'type' => 'post',
         'content' => ['title' => 'Source', 'slug' => 'source', 'status' => 'published', 'content' => '[Private](https://private-endpoint.example/post)'],
     ]]) === 1, 'Existing delivery references were not reconciled from current content.');
     sender_test_assert((int) webmention_sender_get((int) $privateDelivery['id'])['referenced'] === 1, 'Current failed target was not restored by reconciliation.');
-    sender_test_assert(webmention_sender_failure_count() === 1, 'Reconciled current failure was not actionable.');
+    sender_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_webmention_actionable_failures')->fetchColumn() === 1, 'Reconciled current failure was not actionable.');
     sender_test_assert(count(webmention_sender_schedule_deleted('post', 'source', 1045)) === 1, 'Deleted source did not notify exactly its previously reached targets.');
     plus_database()->exec('ALTER TABLE plus_jobs RENAME TO plus_jobs_unavailable');
     try {

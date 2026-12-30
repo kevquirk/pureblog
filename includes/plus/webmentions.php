@@ -41,11 +41,6 @@ plus_register_migration('0003_webmentions', static function (PDO $database): voi
     $database->exec('CREATE INDEX plus_webmention_requests_rate_idx ON plus_webmention_requests (sender_ip,received_at)');
 });
 
-function webmention_endpoint_url(): string
-{
-    return indieauth_endpoint_url('webmention/index.php');
-}
-
 function webmention_validate_url(string $url): string
 {
     $url = trim($url);

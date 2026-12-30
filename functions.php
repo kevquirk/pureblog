@@ -31,8 +31,6 @@ if (!defined('PUREBLOG_MEDIA_PATH')) {
 const PUREBLOG_CONTENT_CSS_PATH = PUREBLOG_BASE_PATH . '/content/css';
 const PUREBLOG_HOOKS_PATH = PUREBLOG_BASE_PATH . '/config/hooks.php';
 const PUREBLOG_CACHE_PATH = PUREBLOG_BASE_PATH . '/cache';
-const PUREBLOG_THEMES_PATH = PUREBLOG_BASE_PATH . '/content/themes';
-const PUREBLOG_CORE_THEMES_PATH = PUREBLOG_BASE_PATH . '/includes/themes';
 
 if (!defined('PUREBLOG_PLUS_DATA_PATH')) {
     define('PUREBLOG_PLUS_DATA_PATH', PUREBLOG_DATA_PATH . '/plus');
@@ -108,7 +106,6 @@ function default_config(): array
             'accent_color_dark' => '#FFB300',
             'border_color_dark' => '#555',
             'accent_bg_color_dark' => '#2B2B2B',
-            'post_list_layout' => 'excerpt',
         ],
         'assets' => [
             'favicon' => '',
@@ -145,23 +142,9 @@ function load_config(bool $reload = false): array
         return $cfg = default_config();
     }
 
-    // Import pre-.12 settings on read, without writing during a request.
-    if (!isset($config['media']) && isset($config['plugins'])) {
-        $legacy = $config['plugins'];
-        $enabled = (array) ($legacy['enabled'] ?? []);
-        $choices = (array) ($legacy['providers'] ?? []);
-        foreach ($choices as $purpose => $value) {
-            if ($value !== '' && $value !== 'local-media' && !in_array($value, $enabled, true)) {
-                $choices[$purpose] = 'disabled';
-            }
-        }
-        $config['media'] = [
-            'gallery' => in_array('personal-photo-gallery', $enabled, true),
-            'choices' => $choices,
-            'settings' => $legacy['settings'] ?? [],
-        ];
+    if (isset($config['plugins'])) {
+        throw new RuntimeException('Migrate media settings with .12 before upgrading.');
     }
-    unset($config['plugins']);
     return $cfg = array_replace_recursive(default_config(), $config);
 }
 

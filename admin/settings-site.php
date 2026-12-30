@@ -39,10 +39,6 @@ if (isset($_GET['delete_asset']) && in_array($_GET['delete_asset'], ['favicon', 
 
 $errors = [];
 $notice = '';
-$hiddenBlogValue = '__hidden__';
-$pages = get_all_pages(true);
-$pageOptions = array_values(array_filter($pages, fn($page) => ($page['slug'] ?? '') !== ''));
-$pageSlugLookup = array_fill_keys(array_map(fn($page) => $page['slug'], $pageOptions), true);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['admin_action_id'])) {
     verify_csrf();
@@ -63,18 +59,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['admin_action_id'])) 
     $language = trim($_POST['language'] ?? '');
     $timezone = trim($_POST['timezone'] ?? '');
     $dateFormat = trim($_POST['date_format'] ?? '');
-    $baseUrl = trim($_POST['base_url'] ?? '');
+    $baseUrl = $config['base_url'];
     $trustedProxies = preg_split('/[\s,]+/', trim((string) ($_POST['trusted_proxies'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-    $homepageSlug = trim($_POST['homepage_slug'] ?? '');
-    $blogPageSlug = trim($_POST['blog_page_slug'] ?? '');
-    $searchPageSlug = trim($_POST['search_page_slug'] ?? '');
     $ogImagePreferred = trim($_POST['og_image_preferred'] ?? 'banner');
     $showReadingTime = !empty($_POST['show_reading_time']);
     $cacheEnabled = !empty($_POST['cache_enabled']);
     $rssttl = max(0, (int) ($_POST['rss_ttl'] ?? 3600));
     $adminHomepage = in_array($_POST['admin_homepage'] ?? '', ['dashboard', 'content'], true) ? $_POST['admin_homepage'] : 'dashboard';
     $adminHideDashboard = $adminHomepage === 'content' && !empty($_POST['admin_hide_dashboard']);
-    $enableBlogPosts = ($blogPageSlug === $hiddenBlogValue) ? !empty($_POST['enable_blog_posts']) : true;
+    $enableBlogPosts = !empty($_POST['enable_blog_posts']);
 
     if ($siteTitle === '') {
         $errors[] = t('admin.settings.site.error_title');
@@ -100,16 +93,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['admin_action_id'])) 
         }
     }
 
-    if ($homepageSlug !== '' && !isset($pageSlugLookup[$homepageSlug])) {
-        $errors[] = t('admin.settings.site.error_homepage');
-    }
-
-    if ($blogPageSlug !== '' && $blogPageSlug !== $hiddenBlogValue && !isset($pageSlugLookup[$blogPageSlug])) {
-        $errors[] = t('admin.settings.site.error_blog_page');
-    }
-    if ($searchPageSlug !== '' && !isset($pageSlugLookup[$searchPageSlug])) {
-        $errors[] = t('admin.settings.site.error_search_page');
-    }
     if (!in_array($ogImagePreferred, ['banner', 'square'], true)) {
         $errors[] = t('admin.settings.site.error_og_format');
     }
@@ -133,11 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['admin_action_id'])) 
         $config['timezone'] = $timezone;
         $config['date_format'] = $dateFormat;
         $config['show_reading_time'] = $showReadingTime;
-        $config['base_url'] = $baseUrl;
         $config['trusted_proxies'] = array_values($trustedProxies);
-        $config['homepage_slug'] = $homepageSlug;
-        $config['blog_page_slug'] = $blogPageSlug;
-        $config['search_page_slug'] = $searchPageSlug;
         $config['cache']['enabled'] = $cacheEnabled;
         $config['cache']['rss_ttl'] = $rssttl;
         $config['admin_homepage'] = $adminHomepage;
@@ -310,44 +289,15 @@ require __DIR__ . '/../includes/admin-head.php';
                     <?= e(t('admin.settings.site.show_reading_time')) ?>
                 </label>
 
-                <label for="homepage_slug"><?= e(t('admin.settings.site.homepage')) ?></label>
-                <select id="homepage_slug" name="homepage_slug">
-                    <option value=""><?= e(t('admin.settings.site.homepage_default')) ?></option>
-                    <?php foreach ($pageOptions as $pageOption): ?>
-                        <option value="<?= e($pageOption['slug']) ?>"<?= ($config['homepage_slug'] ?? '') === $pageOption['slug'] ? ' selected' : '' ?>>
-                            <?= e($pageOption['title']) ?> (<?= e($pageOption['slug']) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <label for="blog_page_slug"><?= e(t('admin.settings.site.blog_page')) ?></label>
-                <select id="blog_page_slug" name="blog_page_slug">
-                    <option value=""><?= e(t('admin.settings.site.blog_use_homepage')) ?></option>
-                    <option value="<?= e($hiddenBlogValue) ?>"<?= ($config['blog_page_slug'] ?? '') === $hiddenBlogValue ? ' selected' : '' ?>><?= e(t('admin.settings.site.blog_hidden')) ?></option>
-                    <?php foreach ($pageOptions as $pageOption): ?>
-                        <option value="<?= e($pageOption['slug']) ?>"<?= ($config['blog_page_slug'] ?? '') === $pageOption['slug'] ? ' selected' : '' ?>>
-                            <?= e($pageOption['title']) ?> (<?= e($pageOption['slug']) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <div id="enable_blog_posts_container" style="<?= ($config['blog_page_slug'] ?? '') === $hiddenBlogValue ? '' : 'display: none;' ?> margin-top: -0.75rem; margin-bottom: 1.5rem;">
+                <div>
                     <label class="inline-checkbox" for="enable_blog_posts">
                         <input type="checkbox" id="enable_blog_posts" name="enable_blog_posts"<?= ($config['enable_blog_posts'] ?? true) ? ' checked' : '' ?>>
                         <?= e(t('admin.settings.site.enable_blog_posts')) ?>
                     </label>
                 </div>
 
-                <label for="search_page_slug"><?= e(t('admin.settings.site.search_page')) ?></label>
-                <select id="search_page_slug" name="search_page_slug">
-                    <option value=""><?= e(t('admin.settings.site.search_page_none')) ?></option>
-                    <?php foreach ($pageOptions as $pageOption): ?>
-                        <option value="<?= e($pageOption['slug']) ?>"<?= ($config['search_page_slug'] ?? 'search') === $pageOption['slug'] ? ' selected' : '' ?>>
-                            <?= e($pageOption['title']) ?> (<?= e($pageOption['slug']) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-
                 <label for="base_url"><?= e(t('admin.settings.site.base_url')) ?></label>
-                <input type="text" id="base_url" name="base_url" value="<?= e($config['base_url']) ?>">
+                <input type="text" id="base_url" name="base_url" readonly value="<?= e($config['base_url']) ?>">
 
                 <label for="trusted_proxies">Trusted reverse proxies</label>
                 <input type="text" id="trusted_proxies" name="trusted_proxies" value="<?= e(implode(', ', (array) ($config['trusted_proxies'] ?? []))) ?>" placeholder="192.0.2.10, 2001:db8::/32">
@@ -446,18 +396,5 @@ require __DIR__ . '/../includes/admin-head.php';
         hideDashboardCheckbox.disabled = this.value !== 'content';
         if (hideDashboardCheckbox.disabled) hideDashboardCheckbox.checked = false;
     });
-
-    const blogPageSlugSelect = document.getElementById('blog_page_slug');
-    const enableBlogPostsContainer = document.getElementById('enable_blog_posts_container');
-    const enableBlogPostsCheckbox = document.getElementById('enable_blog_posts');
-    blogPageSlugSelect.addEventListener('change', function () {
-        if (this.value === '__hidden__') {
-            enableBlogPostsContainer.style.display = '';
-        } else {
-            enableBlogPostsContainer.style.display = 'none';
-            enableBlogPostsCheckbox.checked = true;
-        }
-    });
-
 </script>
 <?php require __DIR__ . '/../includes/admin-footer.php'; ?>
