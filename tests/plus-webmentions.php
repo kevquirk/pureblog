@@ -28,7 +28,6 @@ define('PUREBLOG_PLUS_DATA_PATH', $root . '/plus');
 try {
     require dirname(__DIR__) . '/functions.php';
 
-    webmention_test_assert(plus_has_capability('webmention.receiver', 1, 0), 'Webmention capability missing.');
     webmention_test_assert(!is_dir(PUREBLOG_PLUS_DATA_PATH), 'Webmention storage initialized eagerly.');
     webmention_test_assert(webmention_public_ips('127.0.0.1') === [], 'Loopback address accepted for verification.');
     webmention_test_assert(webmention_public_ips('10.0.0.1') === [], 'Private address accepted for verification.');

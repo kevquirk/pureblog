@@ -560,9 +560,11 @@ function social_sync(): int
 {
     $connection = social_connection();
     if (!social_connected($connection)) return 0;
-    $recover = $GLOBALS['_pureblog_social_reconcile'] ?? null;
-    if (PHP_SAPI !== 'cli' || getenv('PUREBLOG_SOCIAL_EVENT_MODE') !== '1' || !is_callable($recover)) throw new RuntimeException('Use the event worker to reconcile this archive.');
-    return $recover($connection);
+    $root = getenv('NATIVE_ROOT');
+    if (PHP_SAPI !== 'cli' || !$root || !function_exists('NativeJobs\\Social\\repairConnectedArchive')) {
+        throw new RuntimeException('Use the event worker to reconcile this archive.');
+    }
+    return \NativeJobs\Social\repairConnectedArchive($root, $connection);
 }
 
 function social_prune_unreferenced_media(int $archiveId): void
@@ -717,4 +719,3 @@ plus_register_job_handler('social.announce', static function (array $payload): v
 plus_register_job_handler('social.revoke', static function (array $payload): void {
     social_retry_revocation((int) ($payload['revocation_id'] ?? 0));
 });
-plus_register_capability('social.connector', 1, 0);

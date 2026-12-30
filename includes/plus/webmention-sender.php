@@ -668,4 +668,3 @@ plus_register_job_handler('webmention.send', static function (array $payload): v
 plus_register_job_handler('webmention.reconcile', static function (): void {
     webmention_sender_reconcile_all_references();
 });
-plus_register_capability('webmention.sender', 1, 0);

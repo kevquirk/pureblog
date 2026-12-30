@@ -1,7 +1,7 @@
 # Media and gallery settings
 
 Storage, image assistance and gallery operations are built into the CMS.
-The existing settings URL and configuration keys remain stable. Local storage
+The settings URL remains stable. Older configuration is read without a write. The next settings save persists the fixed media choices, gallery switch and settings. Local storage
 is always available. Using an external service requires explicit configuration.
 
 ## Standalone behavior

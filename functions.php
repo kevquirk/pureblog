@@ -117,9 +117,9 @@ function default_config(): array
             'og_image_preferred' => 'banner',
             'sidebar_logo' => '',
         ],
-        'plugins' => [
-            'enabled' => ['local-media'],
-            'providers' => [
+        'media' => [
+            'gallery' => false,
+            'choices' => [
                 'media.storage' => 'local-media',
                 'media.alt_suggestion' => '',
                 'media.photo_classification' => '',
@@ -145,6 +145,23 @@ function load_config(bool $reload = false): array
         return $cfg = default_config();
     }
 
+    // Import pre-.12 settings on read, without writing during a request.
+    if (!isset($config['media']) && isset($config['plugins'])) {
+        $legacy = $config['plugins'];
+        $enabled = (array) ($legacy['enabled'] ?? []);
+        $choices = (array) ($legacy['providers'] ?? []);
+        foreach ($choices as $purpose => $value) {
+            if ($value !== '' && $value !== 'local-media' && !in_array($value, $enabled, true)) {
+                $choices[$purpose] = 'disabled';
+            }
+        }
+        $config['media'] = [
+            'gallery' => in_array('personal-photo-gallery', $enabled, true),
+            'choices' => $choices,
+            'settings' => $legacy['settings'] ?? [],
+        ];
+    }
+    unset($config['plugins']);
     return $cfg = array_replace_recursive(default_config(), $config);
 }
 

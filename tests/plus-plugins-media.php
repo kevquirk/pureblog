@@ -40,17 +40,14 @@ define('PUREBLOG_MEDIA_PATH', $root . '/public-media');
 try {
     require dirname(__DIR__) . '/functions.php';
 
-    plugin_media_assert(!function_exists('plus_register_plugin') && !plus_has_capability('plugins.bundled', 1, 0), 'Plugin API still exposed.');
-    plugin_media_assert(plus_has_capability('media.pipeline', 1, 0), 'Media capability missing.');
     plugin_media_assert(!is_dir(PUREBLOG_PLUS_DATA_PATH), 'Plugin discovery initialized storage eagerly.');
     plugin_media_assert(function_exists('plus_openai_photo_classify'), 'Missing classifier.');
-    plugin_media_assert(function_exists('personal_photo_gallery_route_handler'), 'Gallery handler is missing.');
+    plugin_media_assert(function_exists('personal_photo_gallery_render_items'), 'Gallery rendering is missing.');
     plugin_media_assert(str_contains(file_get_contents(dirname(__DIR__) . '/includes/admin-head.php'), '/admin/gallery.php'), 'Gallery navigation is missing.');
     plugin_media_assert(!personal_photo_gallery_enabled(), 'Personal gallery must be opt-in.');
     plugin_media_assert(plus_storage_id() === 'local-media', 'Local media is not the default.');
-    plugin_media_assert(plus_storage_id(null, ['plugins' => ['enabled' => []]]) === 'local-media', 'Local fallback can be disabled.');
+    plugin_media_assert(plus_storage_id(null, []) === 'local-media', 'Local fallback can be disabled.');
     $prepared = plus_prepare_media_configuration(default_config(), [
-        'enabled' => ['s3-media'],
         'provider' => ['media.storage' => 's3-media', 'media.alt_suggestion' => ''],
         'settings' => ['s3-media' => [
             'endpoint' => 'https://s3.example.test', 'region' => 'test', 'bucket' => 'media',
@@ -58,9 +55,9 @@ try {
         ]],
     ]);
     plugin_media_assert($prepared['errors'] === [], 'Valid plugin settings were rejected.');
-    plugin_media_assert($prepared['plugins']['enabled'] === ['s3-media', 'local-media'], 'Selected provider was not enabled with fallback.');
+    plugin_media_assert(!isset($prepared['media']['enabled']) && !$prepared['media']['gallery'], 'Selected provider was not enabled with fallback.');
     $configured = default_config();
-    $configured['plugins'] = $prepared['plugins'];
+    $configured['media'] = $prepared['media'];
     plugin_media_assert(plus_storage_id(null, $configured) === 's3-media', 'Configured storage provider was ignored.');
     $signed = plus_s3_signature_headers(
         'PUT', '/bucket/media/test.txt', 'abc', 'text/plain', 'example.com:8446',

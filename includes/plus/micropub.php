@@ -772,5 +772,3 @@ function micropub_apply_update(array $post, array $request): array
     }
     return $updated;
 }
-
-plus_register_capability('micropub.server', 1, 0);

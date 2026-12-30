@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($errors === []) {
-        $config['plugins'] = $prepared['plugins'];
+        $config['media'] = $prepared['media'];
         if (save_config($config)) {
             $notice = t('admin.settings.plugins.notice_saved');
             $config = load_config(true);
@@ -34,8 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$enabled = (array) ($config['plugins']['enabled'] ?? []);
-$providers = (array) ($config['plugins']['providers'] ?? []);
+$gallery = !empty($config['media']['gallery']);
+$providers = (array) ($config['media']['choices'] ?? []);
 $adminTitle = t('admin.settings.plugins.page_title');
 $settingsSaveFormId = 'settings-form';
 require __DIR__ . '/../includes/admin-head.php';
@@ -77,11 +77,8 @@ require __DIR__ . '/../includes/admin-head.php';
             <section class="settings-section">
                 <span class="title"><?= e(plus_media_label($plugin, 'name')) ?></span>
                 <p><?= e(plus_media_label($plugin, 'description')) ?></p>
-                <?php if ($id === 'local-media'): ?>
-                    <p><b><?= e(t('admin.settings.plugins.required')) ?></b></p>
-                    <input type="hidden" name="enabled[]" value="local-media">
-                <?php else: ?>
-                    <label><input type="checkbox" name="enabled[]" value="<?= e($id) ?>"<?= in_array($id, $enabled, true) ? ' checked' : '' ?>> <?= e(t('admin.settings.plugins.enabled')) ?></label>
+                <?php if ($id === 'personal-photo-gallery'): ?>
+                    <label><input type="checkbox" name="gallery" value="1"<?= $gallery ? ' checked' : '' ?>> <?= e(t('admin.settings.plugins.enabled')) ?></label>
                 <?php endif; ?>
                 <?php $values = plus_media_settings($id, $config); ?>
                 <?php foreach ($plugin['settings'] as $key => $definition): ?>

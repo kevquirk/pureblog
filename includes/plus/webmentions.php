@@ -408,4 +408,3 @@ function webmention_review(int $id, string $status, ?int $now = null): bool
 plus_register_job_handler('webmention.verify', static function (array $payload): void {
     webmention_verify((int) ($payload['webmention_id'] ?? 0));
 });
-plus_register_capability('webmention.receiver', 1, 0);

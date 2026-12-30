@@ -41,7 +41,6 @@ define('PUREBLOG_PLUS_DATA_PATH', $root . '/plus');
 try {
     require dirname(__DIR__) . '/functions.php';
 
-    indieauth_test_assert(plus_has_capability('indieauth.server', 1, 0), 'IndieAuth capability missing.');
     indieauth_test_assert(!is_dir(PUREBLOG_PLUS_DATA_PATH), 'IndieAuth registration initialized storage eagerly.');
     indieauth_test_assert(indieauth_canonical_me() === 'http://localhost/', 'Canonical profile URL is wrong.');
     indieauth_test_assert(indieauth_server_available(), 'Local development origin was not available.');

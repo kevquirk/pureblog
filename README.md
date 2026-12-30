@@ -16,7 +16,7 @@ when it actually exists.
 
 See [the Plus architecture](docs/plus-architecture.md) for the agreed product boundaries
 and [the upstream workflow](docs/upstream.md) for how this fork follows Pure Blog. The
-[Plus runtime](docs/plus-runtime.md) documents lazy SQLite migrations, capabilities, and
+[Plus runtime](docs/plus-runtime.md) documents lazy SQLite migrations and
 the local background-job queue used by optional protocols and connectors.
 The [IndieAuth server](docs/indieauth.md) lets compatible applications obtain narrowly
 scoped credentials through the existing admin login and MFA flow. The local
@@ -43,34 +43,16 @@ restores must call `rebuild_content_index()` before serving changed content.
 Markdown remains the canonical source. The projection is deliberately excluded from
 backups and can be recreated after restore or upgrade.
 
-## Pure Blog foundation
+## Rendering and deployment
 
-Pure Blog is a simple, flat‑file blogging platform with a Markdown‑first editor and a lightweight admin area. It stores posts and pages as Markdown files on disk—no database required.
+The native application owns public pages, the admin preview, feeds, redirects,
+the sitemap and error responses. It loads the CMS through functions.php and
+explicitly delegates Open Graph images to og-image.php. Keep the CMS outside
+the public document root. Only reviewed routes may access it.
 
-## Features
-- Flat-file content using Markdown and front matter.
-- A clean, distraction-free admin dashboard for writing and organising posts/pages.
-- Draft previews so you can check your work before publishing.
-- Optional tags and tag archives for grouping related posts.
-- Automatic pagination when your post list grows long.
-- An RSS feed so readers can follow along however they like.
-- Built-in search that helps readers find exactly what they’re looking for.
-- A settings page that allows you to customise and configure your blog.
-
-## Requirements
-
-- PHP 8.1 or newer
-- A standard web server (Apache or Nginx)
-- **Required PHP extensions:** `mbstring`, `xml`
-- **Recommended PHP extensions:** `curl`, `zip`, and `gd` or `imagick` for responsive media variants
-- **Required for Plus protocols and connectors:** `pdo_sqlite`, `fileinfo`
-- **Required for cross-origin IndieAuth clients:** `curl`
-- Write access to `/config`, `/content`, and `/data`
-
-> **Nginx users:** configure PHP-FPM and include the deny rules from
-> [`docs/nginx-security.conf.example`](docs/nginx-security.conf.example) in the site `server`
-> block. They prevent direct downloads of the private SQLite database, credentials, drafts,
-> and Markdown sources. Apache installations receive equivalent rules from `.htaccess`.
+The runtime requires PHP with mbstring, XML, PDO SQLite, fileinfo and curl.
+GD or Imagick produces responsive variants. Configuration, Markdown and
+operational data live outside the immutable release payload.
 
 ## Development use
 
@@ -96,12 +78,6 @@ disable PHP hooks, includes, routes, and layouts from mutable configuration and 
 directories. A reviewed, read-only integration hook can then be supplied explicitly via
 `PUREBLOG_RUNTIME_HOOKS_PATH`.
 
-The built-in public page cache accepts only queryless requests or the bounded canonical
-`page` parameter. HTML/feed and generated Open Graph entries have hard age, individual-entry,
-file-count, and total-byte ceilings and are published atomically. Open Graph generation accepts
-only existing content slugs. Cache write or quota failures never replace the response with a
-retry loop; the current request is served without persisting the generated entry.
-
 ## Content
 Posts live in `content/posts` and pages live in `content/pages`. New admin and Micropub
 uploads share the selected media provider. The default stores public files under
@@ -117,10 +93,8 @@ referenced through Micropub appear in the same editor media list as direct admin
 
 ### Event-driven Social archives
 
-In 3.9.6-plus.7 the CLI worker accepts verified status changes through
-`social_apply_events()`. Configure `PUREBLOG_SOCIAL_EVENT_MODE=1` and register
-`_pureblog_social_reconcile` in the trusted CLI runtime hooks. Manual sync
-asks this handler to enqueue IDs for the same event pipeline. A partial account
-listing cannot establish that an archived reply was deleted. Set
-`PUREBLOG_GTS_LIGHT_ORIGIN` to the same HTTPS origin for the web service
-and the worker. There is no account polling or free server selection.
+The native worker accepts verified status changes through
+`social_apply_events()`. [Manual repair](docs/social-events.md) queues IDs
+for the same event pipeline. A partial account listing cannot establish
+that an archived reply was deleted. Set `PUREBLOG_GTS_LIGHT_ORIGIN` to the
+same HTTPS origin for the web service and the worker.

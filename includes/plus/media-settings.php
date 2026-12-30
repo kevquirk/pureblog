@@ -58,17 +58,16 @@ const PLUS_MEDIA_FIELDS = [
 function plus_storage_id(?string $id = null, ?array $config = null): string
 {
     $config ??= load_config();
-    $id ??= (string) ($config['plugins']['providers']['media.storage'] ?? '');
+    $id ??= (string) ($config['media']['choices']['media.storage'] ?? '');
     if ($id === '' || $id === 'local-media') return 'local-media';
-    if ($id === 's3-media' && in_array($id, (array) ($config['plugins']['enabled'] ?? []), true)) return $id;
+    if ($id === 's3-media') return $id;
     throw new RuntimeException('Invalid or disabled media storage.');
 }
 
 function plus_openai_settings(string $purpose, ?array $config = null): array
 {
     $config ??= load_config();
-    if (($config['plugins']['providers'][$purpose] ?? '') !== 'openai-alt-text'
-        || !in_array('openai-alt-text', (array) ($config['plugins']['enabled'] ?? []), true)) {
+    if (($config['media']['choices'][$purpose] ?? '') !== 'openai-alt-text') {
         throw new RuntimeException('Media assistance is not enabled.');
     }
     return plus_media_settings('openai-alt-text', $config);
@@ -93,7 +92,7 @@ function plus_media_settings(string $id, ?array $config = null): array
     if ($plugin === null) {
         return [];
     }
-    $saved = (array) ($config['plugins']['settings'][$id] ?? []);
+    $saved = (array) ($config['media']['settings'][$id] ?? []);
     $result = [];
     foreach ($plugin['settings'] as $key => $definition) {
         $result[$key] = array_key_exists($key, $saved) ? $saved[$key] : ($definition['default'] ?? '');
@@ -104,20 +103,14 @@ function plus_media_settings(string $id, ?array $config = null): array
 /**
  * @param array<string,mixed> $currentConfig
  * @param array<string,mixed> $input
- * @return array{plugins:array<string,mixed>,errors:list<array<string,string>>}
+ * @return array{media:array<string,mixed>,errors:list<array<string,string>>}
  */
 function plus_prepare_media_configuration(array $currentConfig, array $input): array
 {
-    $plugins = PLUS_MEDIA_FIELDS;
-    $requestedEnabled = array_values(array_filter((array) ($input['enabled'] ?? []), 'is_string'));
+    $sections = PLUS_MEDIA_FIELDS;
     $storageProvider = trim((string) ($input['provider']['media.storage'] ?? 'local-media'));
     $altProvider = trim((string) ($input['provider']['media.alt_suggestion'] ?? ''));
     $photoProvider = trim((string) ($input['provider']['media.photo_classification'] ?? ''));
-    $requestedEnabled[] = 'local-media';
-    if ($storageProvider !== '') $requestedEnabled[] = $storageProvider;
-    if ($altProvider !== '') $requestedEnabled[] = $altProvider;
-    if ($photoProvider !== '') $requestedEnabled[] = $photoProvider;
-    $enabled = array_values(array_unique(array_intersect($requestedEnabled, array_keys($plugins))));
     $errors = [];
     foreach (['media.storage' => $storageProvider, 'media.alt_suggestion' => $altProvider, 'media.photo_classification' => $photoProvider] as $capability => $providerId) {
         if ($providerId === '' && $capability !== 'media.storage') continue;
@@ -127,8 +120,8 @@ function plus_prepare_media_configuration(array $currentConfig, array $input): a
         }
     }
 
-    $settings = (array) ($currentConfig['plugins']['settings'] ?? []);
-    foreach ($plugins as $id => $plugin) {
+    $settings = (array) ($currentConfig['media']['settings'] ?? []);
+    foreach ($sections as $id => $plugin) {
         $submitted = (array) ($input['settings'][$id] ?? []);
         $current = (array) ($settings[$id] ?? []);
         foreach ($plugin['settings'] as $key => $definition) {
@@ -153,9 +146,9 @@ function plus_prepare_media_configuration(array $currentConfig, array $input): a
         }
     }
     return [
-        'plugins' => [
-            'enabled' => $enabled,
-            'providers' => [
+        'media' => [
+            'gallery' => !empty($input['gallery']),
+            'choices' => [
                 'media.storage' => $storageProvider,
                 'media.alt_suggestion' => $altProvider,
                 'media.photo_classification' => $photoProvider,
