@@ -1118,43 +1118,6 @@ function personal_photo_gallery_route_matches(string $requestPath): bool
     return $requestPath === '/' . personal_photo_gallery_settings()['route'];
 }
 
-function personal_photo_gallery_route_handler(string $requestPath): bool
-{
-    if (!personal_photo_gallery_route_matches($requestPath)) return false;
-    $settings = personal_photo_gallery_settings();
-    try {
-        $galleryPage = personal_photo_gallery_page_items(isset($_GET['cursor']) ? (string) $_GET['cursor'] : null, $settings['page_size']);
-    } catch (InvalidArgumentException) {
-        http_response_code(400);
-        $galleryPage = ['items' => [], 'next_cursor' => null];
-    }
-    $html = personal_photo_gallery_render_items($galleryPage['items'], empty($_GET['cursor']));
-    $nextUrl = $galleryPage['next_cursor'] === null ? null : base_path() . '/' . $settings['route'] . '?cursor=' . rawurlencode($galleryPage['next_cursor']);
-    if (($_GET['partial'] ?? '') === '1') {
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['html' => $html, 'next_url' => $nextUrl], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        return true;
-    }
-    $config = load_config();
-    $fontStack = font_stack_css($config['theme']['font_stack'] ?? 'sans');
-    $pageTitle = $settings['title'];
-    $metaDescription = t('frontend.photo_gallery_description');
-    $post = null;
-    $page = null;
-    if ($__p = find_include('header')) require $__p;
-    render_masthead_layout($config, []);
-    has_gallery_rendered(true);
-    echo '<main class="personal-photo-gallery" data-photo-gallery data-loaded-label="' . e(t('frontend.photo_gallery_loaded')) . '"><header class="personal-photo-gallery-heading"><h1>' . e($settings['title']) . '</h1><p>' . e(t('frontend.photo_gallery_intro')) . '</p></header>';
-    echo '<div class="personal-photo-gallery-items" data-photo-gallery-items>' . $html . '</div>';
-    if ($galleryPage['items'] === []) echo '<p class="personal-photo-gallery-empty">' . e(t('frontend.photo_gallery_empty')) . '</p>';
-    echo '<nav class="personal-photo-gallery-pagination" aria-label="' . e(t('frontend.photo_gallery_pagination')) . '">';
-    if ($nextUrl !== null) echo '<a class="button" href="' . e($nextUrl) . '" data-photo-gallery-more data-label="' . e(t('frontend.photo_gallery_more')) . '">' . e(t('frontend.photo_gallery_more')) . '</a>';
-    echo '<span class="personal-photo-gallery-status" data-photo-gallery-status aria-live="polite"></span></nav></main>';
-    render_footer_layout($config, []);
-    echo '<script type="module" src="' . e(base_path()) . '/assets/js/photo-gallery.js"></script></body></html>';
-    return true;
-}
-
 function personal_photo_gallery_set_visibility(string $assetKey, ?string $visibility): void
 {
     if (preg_match('/^[a-f0-9]{32,64}$/', $assetKey) !== 1 || !in_array($visibility, [null, 'visible', 'hidden'], true)) {

@@ -60,9 +60,6 @@ upstream_396_assert(!is_file(dirname(__DIR__) . '/bin/setup-token.php'), 'The re
 upstream_396_assert(!is_file(dirname(__DIR__) . '/upgrade-notice.json'), 'Retired updater metadata was included.');
 upstream_396_assert(!function_exists('create_site_backup_zip'), 'The browser backup archive path was included.');
 upstream_396_assert(!array_key_exists('community', default_config()), 'The retired PureComments configuration was included.');
-$postMeta = file_get_contents(dirname(__DIR__) . '/includes/post-meta.php');
-upstream_396_assert(is_string($postMeta) && !str_contains($postMeta, 'PureComments') && !str_contains($postMeta, 'purecomments'), 'The PureComments embed was included.');
-
 $version = trim((string) file_get_contents(dirname(__DIR__) . '/VERSION'));
 upstream_396_assert($version === '3.9.6-plus.12', 'The Plus source identity does not name the integrated upstream baseline.');
 

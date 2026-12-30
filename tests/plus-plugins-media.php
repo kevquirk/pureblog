@@ -42,7 +42,7 @@ try {
 
     plugin_media_assert(!is_dir(PUREBLOG_PLUS_DATA_PATH), 'Plugin discovery initialized storage eagerly.');
     plugin_media_assert(function_exists('plus_openai_photo_classify'), 'Missing classifier.');
-    plugin_media_assert(function_exists('personal_photo_gallery_route_handler'), 'Gallery handler is missing.');
+    plugin_media_assert(function_exists('personal_photo_gallery_render_items'), 'Gallery rendering is missing.');
     plugin_media_assert(str_contains(file_get_contents(dirname(__DIR__) . '/includes/admin-head.php'), '/admin/gallery.php'), 'Gallery navigation is missing.');
     plugin_media_assert(!personal_photo_gallery_enabled(), 'Personal gallery must be opt-in.');
     plugin_media_assert(plus_storage_id() === 'local-media', 'Local media is not the default.');
