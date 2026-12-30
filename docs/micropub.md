@@ -73,12 +73,12 @@ Creating or updating a `published` entry with a future `published` date enters t
 Pure Blog scheduler, so it is neither rendered publicly nor announced socially before that
 time.
 
-Media Endpoint uploads use the bundled plugin contract. The standalone default stores them
+Media Endpoint uploads use the built-in media pipeline. The standalone default stores them
 under `content/media/YYYY/MM` with random names. The server determines the actual MIME type,
 accepts a bounded set of image, audio, and video formats, rejects files above 100 MB, and
 never downloads media supplied by external URLs. Image sources are retained privately;
 when GD or Imagick is available the pipeline creates responsive WebP variants. The returned
-URL belongs to the selected provider, so an explicitly configured S3-compatible plugin can
+URL belongs to the selected provider, so an explicitly configured S3-compatible storage backend can
 return a custom media-domain URL without changing Micropub behavior.
 
 If an optional alt-text provider is active, an image upload may also create an editable default

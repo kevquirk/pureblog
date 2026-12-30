@@ -36,7 +36,7 @@ For a managed video without an authored `video.alt`, the description becomes an 
 `s3-media` uploads the same originals and variants to an administrator-configured,
 S3-compatible HTTPS endpoint. It requires a bucket, region, access key, secret key, and
 public base URL. Requests are signed locally with Signature Version 4, do not use an
-environment proxy, pin the request to a public DNS result, and stream upload bodies from disk. The plugin is inactive until
+environment proxy, pin the request to a public DNS result, and stream upload bodies from disk. The S3 backend is inactive until
 it is selected and completely configured.
 
 `openai-alt-text` is an optional editor aid. When selected, the smallest public responsive image and
@@ -79,7 +79,7 @@ Managed deletion is durable: the database marks an asset as deleting before invo
 provider. If provider or local cleanup fails, the record remains retryable and a later attempt
 continues the same idempotent deletion.
 
-Plugin secrets are saved in the existing private PHP configuration file. They are never
+Media credentials are saved in the existing private PHP configuration file. They are never
 rendered back into the settings form. Disabling an optional feature leaves Markdown, media
 records, and already published URLs unchanged.
 
