@@ -93,10 +93,8 @@ referenced through Micropub appear in the same editor media list as direct admin
 
 ### Event-driven Social archives
 
-In 3.9.6-plus.7 the CLI worker accepts verified status changes through
-`social_apply_events()`. Configure `PUREBLOG_SOCIAL_EVENT_MODE=1` and register
-`_pureblog_social_reconcile` in the trusted CLI runtime hooks. Manual sync
-asks this handler to enqueue IDs for the same event pipeline. A partial account
-listing cannot establish that an archived reply was deleted. Set
-`PUREBLOG_GTS_LIGHT_ORIGIN` to the same HTTPS origin for the web service
-and the worker. There is no account polling or free server selection.
+The native worker accepts verified status changes through
+`social_apply_events()`. [Manual repair](docs/social-events.md) queues IDs
+for the same event pipeline. A partial account listing cannot establish
+that an archived reply was deleted. Set `PUREBLOG_GTS_LIGHT_ORIGIN` to the
+same HTTPS origin for the web service and the worker.
