@@ -2,24 +2,6 @@
 
 declare(strict_types=1);
 
-plus_register_plugin([
-    'id' => 's3-media',
-    'name' => 'S3-compatible media',
-    'name_key' => 'admin.settings.plugins.bundled.s3_media.name',
-    'description' => 'Stores media in an S3-compatible bucket and serves it from a configured public URL.',
-    'description_key' => 'admin.settings.plugins.bundled.s3_media.description',
-    'version' => '1.0.0',
-    'api_version' => PUREBLOG_PLUGIN_API_VERSION,
-    'capabilities' => ['media.storage' => 'plus_s3_media_store', 'media.delete' => 'plus_s3_media_delete'],
-    'settings' => [
-        'endpoint' => ['type' => 'url', 'label' => 'S3 endpoint', 'label_key' => 'admin.settings.plugins.bundled.s3_media.endpoint', 'default' => ''],
-        'region' => ['type' => 'text', 'label' => 'Region', 'label_key' => 'admin.settings.plugins.bundled.s3_media.region', 'default' => 'auto'],
-        'bucket' => ['type' => 'text', 'label' => 'Bucket', 'label_key' => 'admin.settings.plugins.bundled.s3_media.bucket', 'default' => ''],
-        'access_key' => ['type' => 'text', 'label' => 'Access key', 'label_key' => 'admin.settings.plugins.bundled.s3_media.access_key', 'default' => ''],
-        'secret_key' => ['type' => 'password', 'label' => 'Secret key', 'label_key' => 'admin.settings.plugins.bundled.s3_media.secret_key', 'default' => ''],
-        'public_base_url' => ['type' => 'url', 'label' => 'Public media URL', 'label_key' => 'admin.settings.plugins.bundled.s3_media.public_base_url', 'default' => ''],
-    ],
-]);
 
 /** @param array<string,mixed> $asset @param list<array<string,mixed>> $files */
 function plus_s3_media_store(array $asset, array $files, array $settings): array

@@ -63,34 +63,23 @@ try {
 
     $classes = [];
     $providerSideEffect = null;
-    plus_register_plugin([
-        'id' => 'test-photo-classifier',
-        'name' => 'Test photo classifier',
-        'version' => '1.0.0',
-        'api_version' => PUREBLOG_PLUGIN_API_VERSION,
-        'capabilities' => [
-            'media.photo_classification' => static function (array $media) use (&$classes, &$providerSideEffect): array {
-                if (is_callable($providerSideEffect)) {
-                    $sideEffect = $providerSideEffect;
-                    $providerSideEffect = null;
-                    $sideEffect();
-                }
-                $id = (string) $media['id'];
-                $result = array_key_exists($id, $classes)
-                    ? $classes[$id]
-                    : ['class' => 'unknown', 'confidence' => 0.4, 'reason' => 'uncertain'];
-                if ($result === null) throw new RuntimeException('Synthetic provider outage.');
-                return $result;
-            },
-        ],
-        'settings' => [
-            'revision' => ['type' => 'text', 'label' => 'Revision', 'default' => '1'],
-        ],
-    ]);
+    $classify = static function (array $media) use (&$classes, &$providerSideEffect): array {
+        if (is_callable($providerSideEffect)) {
+            $sideEffect = $providerSideEffect;
+            $providerSideEffect = null;
+            $sideEffect();
+        }
+        $id = (string) $media['id'];
+        $result = array_key_exists($id, $classes)
+            ? $classes[$id]
+            : ['class' => 'unknown', 'confidence' => 0.4, 'reason' => 'uncertain'];
+        if ($result === null) throw new RuntimeException('Synthetic provider outage.');
+        return $result;
+    };
 
     $config = default_config();
-    $config['plugins']['enabled'] = ['local-media', 'personal-photo-gallery', 'test-photo-classifier'];
-    $config['plugins']['providers']['media.photo_classification'] = 'test-photo-classifier';
+    $config['plugins']['enabled'] = ['local-media', 'personal-photo-gallery', 'openai-alt-text'];
+    $config['plugins']['providers']['media.photo_classification'] = 'openai-alt-text';
     $config['plugins']['settings']['personal-photo-gallery']['positive_tags'] = 'fotografie, wandern';
     $GLOBALS['_pureblog_photo_gallery_config'] = $config;
     photo_gallery_assert(personal_photo_gallery_enabled($config), 'Enabled gallery was not recognized.');
@@ -133,7 +122,7 @@ try {
     personal_photo_gallery_event_configuration_saved($config, $config);
     photo_gallery_assert((int) $database->query("SELECT COUNT(*) FROM plus_jobs WHERE type='photo-gallery.rebuild'")->fetchColumn() === 1, 'Unchanged settings queued an unnecessary rebuild.');
     $changedProviderConfig = $config;
-    $changedProviderConfig['plugins']['settings']['test-photo-classifier']['revision'] = '2';
+    $changedProviderConfig['plugins']['settings']['openai-alt-text']['model'] = '2';
     personal_photo_gallery_event_configuration_saved($changedProviderConfig, $config);
     photo_gallery_assert((int) $database->query("SELECT COUNT(*) FROM plus_jobs WHERE type='photo-gallery.rebuild'")->fetchColumn() === 1, 'Queued full rebuilds were duplicated instead of coalesced.');
     personal_photo_gallery_event_post_saved(['slug' => 'reverted-post', 'status' => 'published', 'content' => 'first']);
@@ -247,7 +236,7 @@ try {
         $update = $concurrent->prepare("UPDATE plus_media SET default_alt='concurrent write' WHERE id=?");
         $update->execute([$ids['camera']]);
     };
-    $concurrentClassification = personal_photo_gallery_classify($keys['unknown']);
+    $concurrentClassification = personal_photo_gallery_classify($keys['unknown'], $classify);
     photo_gallery_assert(($concurrentClassification['automatic_state'] ?? '') === 'unknown',
         'A concurrent live write prevented a provider result from being stored.');
 
@@ -257,7 +246,7 @@ try {
     $assetInsert->execute([$taggedKey]);
     $occurrenceInsert->execute(['post', 'tagged-camera-post', '', $taggedKey, $taggedId, 0, 'Mountain at sunrise', '', 'Walking', '2026-10-02 10:00:00', "Title: Walking\nDescription: Morning\nTags: fotografie, wandern\nImage alt: Mountain at sunrise\nImage caption: "]);
     $classes[$taggedId] = null;
-    $taggedClassification = personal_photo_gallery_classify($taggedKey);
+    $taggedClassification = personal_photo_gallery_classify($taggedKey, $classify);
     photo_gallery_assert(($taggedClassification['automatic_state'] ?? '') === 'visible'
         && ($taggedClassification['reason'] ?? '') === 'personal_photo_context',
         'Strong personal-photo context did not avoid unnecessary external classification.');
@@ -272,18 +261,18 @@ try {
     photo_gallery_assert(personal_photo_gallery_schedule_classifications([$keys['camera'], $keys['cover']]) === 0,
         'A repeated rebuild duplicated pending gallery classification work.');
     $database->exec("DELETE FROM plus_jobs WHERE type='photo-gallery.classify'");
-    personal_photo_gallery_classify_job(['asset_key' => $keys['camera']]);
+    personal_photo_gallery_classify_job(['asset_key' => $keys['camera']], ['type' => 'photo-gallery.classify'], $classify);
     photo_gallery_assert((personal_photo_gallery_classification($keys['camera'])['automatic_state'] ?? '') === 'visible',
         'The bounded gallery classification job did not publish its result.');
     try {
-        personal_photo_gallery_classify_job(['asset_key' => 'invalid']);
+        personal_photo_gallery_classify_job(['asset_key' => 'invalid'], ['type' => 'photo-gallery.classify'], $classify);
         throw new RuntimeException('Invalid classification payload was accepted.');
     } catch (InvalidArgumentException) {
     }
 
-    foreach (['camera', 'cover', 'unknown', 'physical', 'risky-camera'] as $name) personal_photo_gallery_classify($keys[$name]);
+    foreach (['camera', 'cover', 'unknown', 'physical', 'risky-camera'] as $name) personal_photo_gallery_classify($keys[$name], $classify);
     try {
-        personal_photo_gallery_classify($keys['outage']);
+        personal_photo_gallery_classify($keys['outage'], $classify);
         throw new RuntimeException('Provider failure did not propagate for retry.');
     } catch (RuntimeException $error) {
         photo_gallery_assert($error->getMessage() === 'Synthetic provider outage.', 'Unexpected provider error.');
@@ -297,32 +286,32 @@ try {
         'An explicit cover description was not excluded before external classification.');
 
     $reconfigured = $config;
-    $reconfigured['plugins']['settings']['test-photo-classifier']['revision'] = '2';
+    $reconfigured['plugins']['settings']['openai-alt-text']['model'] = '2';
     $GLOBALS['_pureblog_photo_gallery_config'] = $reconfigured;
     $classes[$ids['camera']] = ['class' => 'flat_artwork', 'confidence' => 0.99, 'reason' => 'settings changed'];
-    personal_photo_gallery_classify($keys['camera']);
+    personal_photo_gallery_classify($keys['camera'], $classify);
     photo_gallery_assert((personal_photo_gallery_classification($keys['camera'])['automatic_state'] ?? '') === 'excluded', 'Changed provider settings reused a stale classification during rebuild.');
     $GLOBALS['_pureblog_photo_gallery_config'] = $config;
     $classes[$ids['camera']] = ['class' => 'camera_photo', 'confidence' => 0.98, 'reason' => 'fixture:camera_photo'];
-    personal_photo_gallery_classify($keys['camera']);
+    personal_photo_gallery_classify($keys['camera'], $classify);
 
     $missingProviderConfig = $config;
     $missingProviderConfig['plugins']['providers']['media.photo_classification'] = 'missing-provider';
     $GLOBALS['_pureblog_photo_gallery_config'] = $missingProviderConfig;
     try {
-        personal_photo_gallery_classify($keys['camera']);
+        personal_photo_gallery_classify($keys['camera'], $classify);
         throw new RuntimeException('Missing configured provider silently fell back to local inclusion.');
     } catch (RuntimeException $error) {
         photo_gallery_assert(str_contains($error->getMessage(), 'not enabled'), 'Unexpected missing-provider error.');
     }
     photo_gallery_assert(str_starts_with((string) (personal_photo_gallery_classification($keys['camera'])['reason'] ?? ''), 'provider_error:'), 'Missing configured provider did not fail closed.');
     $GLOBALS['_pureblog_photo_gallery_config'] = $config;
-    personal_photo_gallery_classify($keys['camera']);
+    personal_photo_gallery_classify($keys['camera'], $classify);
     $occurrenceInsert->execute(['post', 'stale-camera-post', '', $keys['camera'], $ids['camera'], 0, 'Book cover', '', 'Book cover', '2026-12-01 10:00:00', 'Book cover']);
-    personal_photo_gallery_classify($keys['camera']);
+    personal_photo_gallery_classify($keys['camera'], $classify);
     photo_gallery_assert((personal_photo_gallery_classification($keys['camera'])['automatic_state'] ?? '') === 'excluded', 'Latest duplicate context did not control classification.');
     $database->prepare("DELETE FROM plus_photo_gallery_occurrences WHERE source_type='post' AND source_id='stale-camera-post'")->execute();
-    personal_photo_gallery_classify_assets([$keys['camera']]);
+    personal_photo_gallery_classify_assets([$keys['camera']], $classify);
     photo_gallery_assert((personal_photo_gallery_classification($keys['camera'])['automatic_state'] ?? '') === 'visible', 'Removing the latest occurrence left a stale classification from its context.');
 
     $duplicateId = hash('md5', 'media-camera-duplicate');
@@ -362,7 +351,7 @@ try {
 
     $classes[$ids['camera']] = ['class' => 'camera_photo', 'confidence' => 0.99, 'reason' => 'reclassified'];
     $database->prepare('UPDATE plus_photo_gallery_occurrences SET context_text=? WHERE asset_key=?')->execute(['Changed context', $keys['camera']]);
-    personal_photo_gallery_classify($keys['camera']);
+    personal_photo_gallery_classify($keys['camera'], $classify);
     photo_gallery_assert(count(personal_photo_gallery_admin_items('hidden')) === 1, 'Manual hide did not survive reclassification.');
     photo_gallery_assert(count(personal_photo_gallery_admin_items('excluded')) === 1, 'Explicitly excluded artwork disappeared with an unrelated manual show override.');
     photo_gallery_assert(count(personal_photo_gallery_admin_items('unknown')) === 2, 'Unknown filter does not include uncertain and failed classifications.');
@@ -401,7 +390,7 @@ try {
         'The gallery did not project exactly the connected author\'s public Social image attachments.');
     photo_gallery_assert((int) $database->query("SELECT COUNT(*) FROM plus_photo_gallery_occurrences WHERE source_type='social'")->fetchColumn() === 2,
         'Foreign or private Social media entered the gallery projection.');
-    personal_photo_gallery_classify($socialKey);
+    personal_photo_gallery_classify($socialKey, $classify);
     $socialPage = personal_photo_gallery_page_items(null, 24);
     photo_gallery_assert(count(array_filter($socialPage['items'], static fn(array $item): bool => $item['asset_key'] === $keys['camera'])) === 1,
         'The same asset appeared twice through Blog and Social occurrences.');
@@ -460,7 +449,7 @@ try {
         $mediaInsert->execute([$id, 'local-media', $url, 'image/jpeg', $name . '.jpg', 1200, 800, $variants, '{}', '/private/' . $name . '.jpg', time(), 1, $captureTime, $key]);
         $assetInsert->execute([$key]);
         $occurrenceInsert->execute(['post', $name . '-post', '', $key, $id, $index, $alt, '', $alt, '2026-10-0' . ($index + 1) . ' 10:00:00', $alt]);
-        $classification = personal_photo_gallery_classify($key);
+        $classification = personal_photo_gallery_classify($key, $classify);
         photo_gallery_assert(($classification['automatic_state'] ?? '') === $expectedState, 'Local capture evidence did not fail closed around cover risk.');
     }
 

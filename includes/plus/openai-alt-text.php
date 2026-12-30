@@ -2,24 +2,6 @@
 
 declare(strict_types=1);
 
-plus_register_plugin([
-    'id' => 'openai-alt-text',
-    'name' => 'OpenAI media assistance',
-    'name_key' => 'admin.settings.plugins.bundled.openai_alt.name',
-    'description' => 'Creates editable alt-text suggestions and can classify gallery candidates. Images and editorial context are sent to the configured API.',
-    'description_key' => 'admin.settings.plugins.bundled.openai_alt.description',
-    'version' => '1.1.0',
-    'api_version' => PUREBLOG_PLUGIN_API_VERSION,
-    'capabilities' => [
-        'media.alt_suggestion' => 'plus_openai_alt_text_suggest',
-        'media.photo_classification' => 'plus_openai_photo_classify',
-    ],
-    'settings' => [
-        'api_key' => ['type' => 'password', 'label' => 'API key', 'label_key' => 'admin.settings.plugins.bundled.openai_alt.api_key', 'default' => ''],
-        'model' => ['type' => 'text', 'label' => 'Model', 'label_key' => 'admin.settings.plugins.bundled.openai_alt.model', 'default' => 'gpt-5.5'],
-        'language' => ['type' => 'text', 'label' => 'Output language', 'label_key' => 'admin.settings.plugins.bundled.openai_alt.language', 'default' => 'English'],
-    ],
-]);
 
 function plus_openai_alt_text_suggest(array $media, string $context, array $settings): string
 {

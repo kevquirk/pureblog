@@ -509,7 +509,7 @@ return [
                 'site'    => 'Blog',
                 'theme'   => 'Design', // ENGLISH PLACEHOLDER
                 'css'     => 'CSS',
-                'plugins' => 'Plugins',
+                'plugins' => 'Medien und Galerie',
                 'social'  => 'Social',
                 'user'    => 'Benutzer',
                 'updates' => 'Updates',
@@ -732,8 +732,8 @@ return [
 
 
             'plugins' => [
-                'page_title' => 'Plugins – Pure Blog Plus',
-                'heading' => 'Plugins',
+                'page_title' => 'Medien und Galerie – Pure Blog Plus',
+                'heading' => 'Medien und Galerie',
                 'intro' => 'Wähle die mitgelieferten Provider für diese Website. Lokale Medien funktionieren weiterhin ohne externen Dienst.',
                 'section_providers' => 'Aktive Provider',
                 'storage_provider' => 'Medienspeicher',
@@ -742,8 +742,8 @@ return [
                 'none' => 'Keine',
                 'enabled' => 'Aktiviert',
                 'required' => 'Erforderlicher lokaler Rückfallweg',
-                'notice_saved' => 'Plugin-Einstellungen aktualisiert.',
-                'error_save' => 'Plugin-Einstellungen konnten nicht gespeichert werden.',
+                'notice_saved' => 'Medieneinstellungen aktualisiert.',
+                'error_save' => 'Medieneinstellungen konnten nicht gespeichert werden.',
                 'error_provider' => 'Der ausgewählte Provider ist ungültig oder deaktiviert.',
                 'error_required' => '{field} ist für {plugin} erforderlich.',
                 'error_url' => '{field} muss eine gültige HTTPS-URL sein.',

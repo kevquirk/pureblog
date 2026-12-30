@@ -2,20 +2,6 @@
 
 declare(strict_types=1);
 
-plus_register_plugin([
-    'id' => 'local-media',
-    'name' => 'Local media',
-    'name_key' => 'admin.settings.plugins.bundled.local_media.name',
-    'description' => 'Stores originals and responsive variants on this server.',
-    'description_key' => 'admin.settings.plugins.bundled.local_media.description',
-    'version' => '1.0.0',
-    'api_version' => PUREBLOG_PLUGIN_API_VERSION,
-    'capabilities' => [
-        'media.storage' => 'plus_local_media_store',
-        'media.delete' => 'plus_local_media_delete',
-    ],
-    'settings' => [],
-]);
 
 /**
  * @param array<string,mixed> $asset
