@@ -143,7 +143,15 @@ try {
     social_test_assert(social_sync() === 7 && count($requests) === $requestCount && count(social_statuses()) === 2, 'Event repair must use the owner without destructive polling.');
     unset($GLOBALS['_pureblog_social_reconcile']);
     social_test_assert($syncCount() === $before, 'Event mode scheduled another poll.');
-    social_test_assert($send([$first => ['content' => 'Edited status', 'media_attachments' => []] + $status, $second => null])['updated'] === 2, 'Edit and withdrawal were not processed.');
+    $edit = ['content' => 'Edited status', 'media_attachments' => []] + $status;
+    try {
+        $send([$first => $edit, 'invalid' => null]);
+        throw new RuntimeException('Invalid status accepted.');
+    } catch (RuntimeException $error) {
+        social_test_assert($error->getMessage() === 'Invalid status identity', 'Unexpected batch failure.');
+    }
+    social_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_social_media')->fetchColumn() === 0, 'Partial batch left stale media.');
+    social_test_assert($send([$first => $edit, $second => null])['updated'] === 1, 'Replay duplicated edits or missed withdrawal.');
     $statuses = social_statuses();
     social_test_assert(count($statuses) === 1 && $statuses[0]['content_text'] === 'Edited status', 'Remote updates and deletions were not reconciled.');
     social_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_social_media')->fetchColumn() === 0, 'Unreferenced social media mapping was not evicted.');

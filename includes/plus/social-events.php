@@ -104,13 +104,17 @@ function social_apply_events(array $batch): array {
         }
         $updated=$assets=0;
         $prune=false;
-        foreach ($batch['posts'] as $id=>$p) {
-            [$n,$a,$removed]=social_apply_status($db,$archive,(string)$id,$p,$batch['approved'][$id] ?? false);
-            $updated+=$n;
-            $assets+=$a;
-            $prune=$prune || $removed;
+        try {
+            foreach ($batch['posts'] as $id=>$p) {
+                [$n,$a,$removed]=social_apply_status($db,$archive,(string)$id,$p,$batch['approved'][$id] ?? false);
+                $updated+=$n;
+                $assets+=$a;
+                $prune=$prune || $removed;
+            }
+        } finally {
+            // Earlier rows commit independently. A retry will skip their changes.
+            if ($prune) social_prune_unreferenced_media($aid);
         }
-        if ($prune) social_prune_unreferenced_media($aid);
         $db->prepare("UPDATE plus_social_connection SET last_sync_at=?,last_error='',updated_at=? WHERE id=1 AND active_archive_id=?")
             ->execute([time(),time(),$aid]);
         return compact('updated','assets');
