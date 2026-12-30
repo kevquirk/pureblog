@@ -146,7 +146,7 @@ function personal_photo_gallery_settings(?array $config = null): array
 
 function personal_photo_gallery_enabled(?array $config = null): bool
 {
-    return in_array('personal-photo-gallery', (array) (($config ?? personal_photo_gallery_config())['plugins']['enabled'] ?? []), true);
+    return !empty(($config ?? personal_photo_gallery_config())['media']['gallery']);
 }
 
 /** @return list<string> */
@@ -665,7 +665,7 @@ function personal_photo_gallery_schedule_classifications(array $assetKeys): int
 function personal_photo_gallery_classifier(): ?array
 {
     $config = personal_photo_gallery_config();
-    $id = trim((string) ($config['plugins']['providers']['media.photo_classification'] ?? ''));
+    $id = trim((string) ($config['media']['choices']['media.photo_classification'] ?? ''));
     if ($id === '') return null;
     $settings = plus_openai_settings('media.photo_classification', $config);
     $model = trim((string) ($settings['model'] ?? ''));
@@ -753,7 +753,7 @@ function personal_photo_gallery_classify(string $assetKey, ?callable $classify =
     try {
         $classifier = personal_photo_gallery_classifier();
     } catch (Throwable $error) {
-        $configuredId = trim((string) (personal_photo_gallery_config()['plugins']['providers']['media.photo_classification'] ?? ''));
+        $configuredId = trim((string) (personal_photo_gallery_config()['media']['choices']['media.photo_classification'] ?? ''));
         $inputSignature = hash('sha256', implode("\n", [
             (string) $asset['asset_key'],
             (string) $asset['context_text'], (string) $asset['capture_metadata'], (string) $asset['capture_time'],
@@ -945,10 +945,10 @@ function personal_photo_gallery_event_configuration_saved(array $config, array $
         personal_photo_gallery_schedule_rebuild();
         return;
     }
-    $provider = (string) ($config['plugins']['providers']['media.photo_classification'] ?? '');
-    $previousProvider = (string) ($previous['plugins']['providers']['media.photo_classification'] ?? '');
-    $settings = (array) ($config['plugins']['settings'][$provider] ?? []);
-    $previousSettings = (array) ($previous['plugins']['settings'][$previousProvider] ?? []);
+    $provider = (string) ($config['media']['choices']['media.photo_classification'] ?? '');
+    $previousProvider = (string) ($previous['media']['choices']['media.photo_classification'] ?? '');
+    $settings = (array) ($config['media']['settings'][$provider] ?? []);
+    $previousSettings = (array) ($previous['media']['settings'][$previousProvider] ?? []);
     if ($provider !== $previousProvider || $settings !== $previousSettings
         || personal_photo_gallery_positive_tags($config) !== personal_photo_gallery_positive_tags($previous)) {
         personal_photo_gallery_schedule_rebuild();
@@ -1228,4 +1228,3 @@ function personal_photo_gallery_stats(): array
 plus_register_job_handler('photo-gallery.sync', 'personal_photo_gallery_sync_job');
 plus_register_job_handler('photo-gallery.rebuild', 'personal_photo_gallery_rebuild_job');
 plus_register_job_handler('photo-gallery.classify', 'personal_photo_gallery_classify_job');
-plus_register_capability('photo.gallery', 1, 0);

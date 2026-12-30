@@ -64,27 +64,17 @@ $postMeta = file_get_contents(dirname(__DIR__) . '/includes/post-meta.php');
 upstream_396_assert(is_string($postMeta) && !str_contains($postMeta, 'PureComments') && !str_contains($postMeta, 'purecomments'), 'The PureComments embed was included.');
 
 $version = trim((string) file_get_contents(dirname(__DIR__) . '/VERSION'));
-upstream_396_assert($version === '3.9.6-plus.11', 'The Plus source identity does not name the integrated upstream baseline.');
+upstream_396_assert($version === '3.9.6-plus.12', 'The Plus source identity does not name the integrated upstream baseline.');
 
-$indexSource = (string) file_get_contents(dirname(__DIR__) . '/index.php');
-upstream_396_assert(str_contains($indexSource, 'cache_page_request_key($requestPathWithSlash, $_GET)'), 'Public page cache keys are not canonicalized by the bounded query contract.');
-upstream_396_assert(str_contains($indexSource, 'if (!$tagPosts) {'), 'Empty tag archives do not return a missing response.');
-upstream_396_assert(!str_contains($indexSource, "require __DIR__ . '/api.php'"), 'The upstream generic API route was restored.');
+foreach (['index.php','feed.php','feed/index.php','sitemap.php','page.php','post.php','404.php','admin/preview.php','includes/plus/capabilities.php'] as $removed) {
+    upstream_396_assert(!file_exists(dirname(__DIR__) . '/' . $removed), 'Unexpected duplicate runtime ' . $removed);
+}
 
 $ogImageSource = (string) file_get_contents(dirname(__DIR__) . '/og-image.php');
 upstream_396_assert(str_contains($ogImageSource, '!in_array($type, [\'\', \'home\', \'post\', \'page\'], true)'), 'Open Graph image types are not allowlisted.');
 upstream_396_assert(str_contains($ogImageSource, 'mb_strlen($slug) > 200'), 'Open Graph image slugs are not length-bounded.');
 upstream_396_assert(str_contains($ogImageSource, "cache_policy('og')"), 'Open Graph image caching is not capacity-bounded.');
 upstream_396_assert(!str_contains($ogImageSource, 'writeImage($cacheFile)'), 'Open Graph images bypass atomic cache storage.');
-
-foreach (['page.php', 'post.php'] as $publicTemplate) {
-    $templateSource = (string) file_get_contents(dirname(__DIR__) . '/' . $publicTemplate);
-    upstream_396_assert(
-        str_contains($templateSource, '$_COOKIE[session_name()]')
-            && str_contains($templateSource, '$_COOKIE[get_remember_me_cookie_name()]'),
-        $publicTemplate . ' still starts an anonymous public session.'
-    );
-}
 
 $adminLoginSource = (string) file_get_contents(dirname(__DIR__) . '/admin/index.php');
 upstream_396_assert(str_contains($adminLoginSource, '$clientIp = request_client_ip();'), 'The configurable trusted-proxy resolver was replaced.');

@@ -194,7 +194,6 @@ try {
     test_assert(array_slice($GLOBALS['_pureblog_test_hooks'], $hooksBefore) === ['on_page_updated'], 'Page update hook did not run exactly once.');
     test_assert(array_slice($GLOBALS['_pureblog_test_side_effects'], $sideEffectsBefore) === ['webmention:page'], 'Page side effects did not use the canonical save lifecycle exactly once.');
     require dirname(__DIR__) . '/includes/plus/indieauth-client.php';
-    require dirname(__DIR__) . '/includes/plus/capabilities.php';
     require dirname(__DIR__) . '/includes/plus/micropub.php';
     $url = 'https://example.test/blog/writer-page/';
     $legacy = "categories:\n  - Old\ntags: [New]";

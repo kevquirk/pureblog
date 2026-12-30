@@ -28,7 +28,6 @@ define('PUREBLOG_PLUS_DATA_PATH', $root . '/plus');
 try {
     require dirname(__DIR__) . '/functions.php';
 
-    sender_test_assert(plus_has_capability('webmention.sender', 1, 0), 'Webmention sender capability missing.');
     $legacy = new PDO('sqlite::memory:');
     $legacy->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $legacy->exec("CREATE TABLE plus_webmention_deliveries (id INTEGER PRIMARY KEY,source_url TEXT,target_url TEXT,status TEXT,delivered_at INTEGER);CREATE TABLE plus_jobs (type TEXT,payload TEXT,state TEXT,available_at INTEGER,attempts INTEGER,max_attempts INTEGER,unique_key TEXT UNIQUE,created_at INTEGER,updated_at INTEGER);INSERT INTO plus_webmention_deliveries VALUES (1,'https://source.example/post','https://target.example/post','failed',NULL)");

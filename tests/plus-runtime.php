@@ -84,10 +84,7 @@ try {
 
     test_assert(session_name() === $cliSessionName, 'Pure Blog bootstrap changed the CLI session name.');
     test_assert(!is_dir($dataPath), 'Pure Blog bootstrap must not create Plus data.');
-    test_assert(plus_has_capability('plus.runtime', 1, 0), 'Runtime capability missing.');
-    test_assert(!plus_has_capability('plus.runtime', 2, 0), 'Unknown capability major accepted.');
     plus_validate_job_name('worker-123-host-456', 'worker id');
-    test_assert(!plus_has_capability('connector.events', 1, 0), 'Unknown capability accepted.');
 
     mkdir($dataPath, 0777, true);
     $migrationRuns = 0;
@@ -250,7 +247,7 @@ try {
     ]);
     test_assert($completedMigration === 'applied', 'Rolled-back migration could not be retried.');
 
-    echo "PASS: lazy runtime, capabilities, idempotent migrations, atomic claims, retries, leases and handlers\n";
+    echo "PASS: lazy runtime, idempotent migrations, atomic claims, retries, leases and handlers\n";
 } finally {
     test_remove_tree($root);
 }

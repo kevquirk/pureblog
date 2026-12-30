@@ -25,7 +25,6 @@ define('PUREBLOG_MEDIA_PATH', $root . '/public-media');
 try {
     require dirname(__DIR__) . '/functions.php';
 
-    photo_gallery_assert(plus_has_capability('photo.gallery', 1, 0), 'Gallery capability is missing.');
     $defaultConfig = default_config();
     photo_gallery_assert(!personal_photo_gallery_enabled($defaultConfig), 'Gallery must be disabled by default.');
     $_GET['partial'] = '1';
@@ -78,9 +77,9 @@ try {
     };
 
     $config = default_config();
-    $config['plugins']['enabled'] = ['local-media', 'personal-photo-gallery', 'openai-alt-text'];
-    $config['plugins']['providers']['media.photo_classification'] = 'openai-alt-text';
-    $config['plugins']['settings']['personal-photo-gallery']['positive_tags'] = 'fotografie, wandern';
+    $config['media']['gallery'] = true;
+    $config['media']['choices']['media.photo_classification'] = 'openai-alt-text';
+    $config['media']['settings']['personal-photo-gallery']['positive_tags'] = 'fotografie, wandern';
     $GLOBALS['_pureblog_photo_gallery_config'] = $config;
     photo_gallery_assert(personal_photo_gallery_enabled($config), 'Enabled gallery was not recognized.');
     photo_gallery_assert(personal_photo_gallery_enabled($config) && personal_photo_gallery_route_matches('/gallery')
@@ -122,7 +121,7 @@ try {
     personal_photo_gallery_event_configuration_saved($config, $config);
     photo_gallery_assert((int) $database->query("SELECT COUNT(*) FROM plus_jobs WHERE type='photo-gallery.rebuild'")->fetchColumn() === 1, 'Unchanged settings queued an unnecessary rebuild.');
     $changedProviderConfig = $config;
-    $changedProviderConfig['plugins']['settings']['openai-alt-text']['model'] = '2';
+    $changedProviderConfig['media']['settings']['openai-alt-text']['model'] = '2';
     personal_photo_gallery_event_configuration_saved($changedProviderConfig, $config);
     photo_gallery_assert((int) $database->query("SELECT COUNT(*) FROM plus_jobs WHERE type='photo-gallery.rebuild'")->fetchColumn() === 1, 'Queued full rebuilds were duplicated instead of coalesced.');
     personal_photo_gallery_event_post_saved(['slug' => 'reverted-post', 'status' => 'published', 'content' => 'first']);
@@ -286,7 +285,7 @@ try {
         'An explicit cover description was not excluded before external classification.');
 
     $reconfigured = $config;
-    $reconfigured['plugins']['settings']['openai-alt-text']['model'] = '2';
+    $reconfigured['media']['settings']['openai-alt-text']['model'] = '2';
     $GLOBALS['_pureblog_photo_gallery_config'] = $reconfigured;
     $classes[$ids['camera']] = ['class' => 'flat_artwork', 'confidence' => 0.99, 'reason' => 'settings changed'];
     personal_photo_gallery_classify($keys['camera'], $classify);
@@ -296,7 +295,7 @@ try {
     personal_photo_gallery_classify($keys['camera'], $classify);
 
     $missingProviderConfig = $config;
-    $missingProviderConfig['plugins']['providers']['media.photo_classification'] = 'missing-provider';
+    $missingProviderConfig['media']['choices']['media.photo_classification'] = 'missing-provider';
     $GLOBALS['_pureblog_photo_gallery_config'] = $missingProviderConfig;
     try {
         personal_photo_gallery_classify($keys['camera'], $classify);
@@ -434,7 +433,7 @@ try {
     photo_gallery_assert(array_sum(array_map('count', $rows)) === 11 && max(array_map('count', $rows)) <= 3, 'Proportional rows lost or overfilled images.');
 
     $localConfig = $config;
-    $localConfig['plugins']['providers']['media.photo_classification'] = '';
+    $localConfig['media']['choices']['media.photo_classification'] = '';
     $GLOBALS['_pureblog_photo_gallery_config'] = $localConfig;
     foreach ([
         ['metadata-camera', 'Mountain landscape', 1, 'visible'],
@@ -453,7 +452,7 @@ try {
     }
 
     $disabledConfig = $localConfig;
-    $disabledConfig['plugins']['enabled'] = ['local-media'];
+    $disabledConfig['media']['gallery'] = false;
     $GLOBALS['_pureblog_photo_gallery_config'] = $disabledConfig;
     personal_photo_gallery_sync_job(['slug' => 'camera-post']);
     photo_gallery_assert((int) $database->query("SELECT COUNT(*) FROM plus_photo_gallery_occurrences WHERE source_type='post' AND source_id='camera-post'")->fetchColumn() === 1, 'A queued sync job mutated the projection after the gallery was disabled.');
@@ -466,10 +465,6 @@ try {
     $adminSource = file_get_contents(dirname(__DIR__) . '/admin/gallery.php');
     photo_gallery_assert(is_string($adminSource) && str_contains($adminSource, 'verify_csrf()')
         && !str_contains($adminSource, 'plus_delete_media'), 'Gallery moderation is not isolated from media deletion.');
-    $frontController = file_get_contents(dirname(__DIR__) . '/index.php');
-    photo_gallery_assert(is_string($frontController)
-        && str_contains($frontController, '!published_content_slug_exists($requestPath)')
-        && strrpos($frontController, 'personal_photo_gallery_route_handler') > strpos($frontController, 'get_post_by_slug'), 'A plugin route can shadow an existing post or page.');
     $script = file_get_contents(dirname(__DIR__) . '/assets/js/photo-gallery.js');
     photo_gallery_assert(is_string($script) && strlen($script) < 3000 && !str_contains($script, 'Mehr laden')
         && str_contains($script, 'IntersectionObserver') && str_contains($script, 'window.location.assign'),

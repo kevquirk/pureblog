@@ -198,5 +198,3 @@ function indieauth_send_error(IndieAuthProtocolException $error): never
         'error_description' => $error->getMessage(),
     ], $error->httpStatus);
 }
-
-plus_register_capability('indieauth.server', 1, 0);

@@ -3,16 +3,9 @@
 Pure Blog Plus keeps editorial content in the existing Markdown files. Optional protocols
 and connectors use one lazy local SQLite runtime for operational state only.
 
-Requiring `functions.php` loads function definitions and registers the `plus.runtime@1.0`
-capability, but it does not create a directory or database. The first call that needs
-operational state opens `data/plus/plus.sqlite`, applies registered migrations in order,
-and enables WAL mode. The directory and database are private to the web-service user.
-
-## Capabilities
-
-Modules register a stable capability name with an integer major and minor version. Consumers
-require the major version they understand and a minimum minor version. An unavailable or
-unknown major fails only the dependent integration; it does not prevent the blog from loading.
+Loading functions.php installs the fixed integrations without creating a
+database. The first operational access opens data/plus/plus.sqlite and applies
+pending migrations.
 
 ## Migrations
 
@@ -61,6 +54,6 @@ php tests/plus-runtime.php
 ```
 
 It uses temporary databases and subprocesses to cover lazy initialization, private file
-permissions, capabilities, migration rollback and retry, idempotent enqueueing, simultaneous
+permissions, migration rollback and retry, idempotent enqueueing, simultaneous
 claims, renewable and expired leases, bounded retries, missing-handler isolation, and successful
 handler execution. It does not need an installed blog or modify repository content.

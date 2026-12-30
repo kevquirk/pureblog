@@ -26,7 +26,6 @@ define('PUREBLOG_PLUS_DATA_PATH', $root . '/plus');
 try {
     require dirname(__DIR__) . '/functions.php';
 
-    micropub_test_assert(plus_has_capability('micropub.server', 1, 0), 'Micropub capability missing.');
     micropub_test_assert(!is_dir(PUREBLOG_PLUS_DATA_PATH), 'Micropub initialized storage eagerly.');
 
     [$formProperties, $formCommands] = micropub_parse_create([

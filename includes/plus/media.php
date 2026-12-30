@@ -542,7 +542,7 @@ function plus_delete_media(string $id): bool
 function plus_alt_suggestions_enabled(?array $config = null): bool
 {
     $config ??= load_config();
-    $id = trim((string) ($config['plugins']['providers']['media.alt_suggestion'] ?? ''));
+    $id = trim((string) ($config['media']['choices']['media.alt_suggestion'] ?? ''));
     if ($id === '') return false;
     try {
         plus_openai_settings('media.alt_suggestion', $config);
@@ -812,5 +812,3 @@ function plus_enhance_media_html(string $html): string
         return preg_replace('/>$/', ' aria-label="' . e($description) . '">', $tag, 1) ?? $tag;
     }, $html) ?? $html;
 }
-
-plus_register_capability('media.pipeline', 1, 0);

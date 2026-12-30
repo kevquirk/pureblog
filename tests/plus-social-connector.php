@@ -78,7 +78,6 @@ try {
         return ['ok' => true, 'status' => 200, 'body' => json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'headers' => [], 'error' => ''];
     };
 
-    social_test_assert(plus_has_capability('social.connector', 1, 0), 'Social capability missing.');
     $authorization = social_begin_connection();
     parse_str((string) parse_url($authorization, PHP_URL_QUERY), $authorizationQuery);
     social_test_assert(($authorizationQuery['state'] ?? '') !== '', 'OAuth state missing.');
@@ -149,9 +148,9 @@ try {
     social_test_assert($before > 0, 'Connection did not request initial reconciliation.');
     putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
     $requestCount = count($requests);
-    $GLOBALS['_pureblog_social_reconcile'] = static fn(array $connection): int => $connection['account_id'] === 'account-1' ? 7 : 0;
+    putenv("NATIVE_ROOT=/test"); require __DIR__ . "/repair-fixture.php";
     social_test_assert(social_sync() === 7 && count($requests) === $requestCount && count(social_statuses()) === 2, 'Event repair must use the owner without destructive polling.');
-    unset($GLOBALS['_pureblog_social_reconcile']);
+    putenv("NATIVE_ROOT");
     social_test_assert($syncCount() === $before, 'Event mode scheduled another poll.');
     $edit = ['content' => 'Edited status', 'media_attachments' => []] + $status;
     try {
