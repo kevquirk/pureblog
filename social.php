@@ -17,7 +17,7 @@ $config = $config ?? load_config();
 $fontStack = $fontStack ?? font_stack_css($config['theme']['font_stack'] ?? 'sans');
 $pageTitle = t('frontend.social_title');
 $metaDescription = t('frontend.social_description');
-$statuses = social_statuses(100);
+$statuses = array_filter(social_statuses(100), static fn(array $row): bool => $row['visibility'] === 'public');
 ?>
 <?php if ($__p = find_include('header')) require $__p; ?>
 <?php render_masthead_layout($config, []); ?>

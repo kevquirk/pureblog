@@ -386,6 +386,7 @@ function social_complete_connection(string $code, string $state, ?int $now = nul
         $archiveId = (int) $archiveQuery->fetchColumn();
         $oldArchiveId = social_active_archive_id($connection);
         if ($oldArchiveId > 0 && $oldArchiveId !== $archiveId) {
+            social_freeze_bodies($database,$oldArchiveId);
             $database->prepare('UPDATE plus_social_archives SET frozen_at=? WHERE id=?')->execute([$now, $oldArchiveId]);
         }
         $database->prepare(
@@ -451,6 +452,7 @@ function social_disconnect(?int $now = null): void
             . 'oauth_state_hash=\'\',oauth_state_expires_at=NULL,pending_instance_url=\'\',pending_client_id=\'\','
             . 'pending_client_secret=\'\',pending_state_hash=\'\',pending_state_expires_at=NULL,last_error=?,disconnected_at=?,updated_at=? WHERE id=1'
         )->execute([$revocationError, $now, $now]);
+        if ($archiveId > 0) social_freeze_bodies($database,$archiveId);
         if ($archiveId > 0) $database->prepare('UPDATE plus_social_archives SET frozen_at=? WHERE id=?')->execute([$now, $archiveId]);
         $database->exec('COMMIT');
     } catch (Throwable $error) {
@@ -560,6 +562,7 @@ function social_status_media(array $attachments, ?int $archiveId = null): array
     return $result;
 }
 
+require_once __DIR__ . '/social-shared.php';
 require_once __DIR__ . '/social-events.php';
 
 function social_sync(): int
@@ -596,7 +599,12 @@ function social_statuses(int $limit = 100, int $offset = 0): array
     $query->bindValue(1, max(1, min(200, $limit)), PDO::PARAM_INT);
     $query->bindValue(2, max(0, $offset), PDO::PARAM_INT);
     $query->execute();
-    return $query->fetchAll() ?: [];
+    $rows=[];
+    foreach ($query->fetchAll() as $row) {
+        $full=social_expand(plus_database(),$row);
+        if ($full) $rows[]=$full;
+    }
+    return $rows;
 }
 
 function social_media_is_referenced(string $url): bool
