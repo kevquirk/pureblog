@@ -3,14 +3,13 @@ declare(strict_types=1);
 
 // The CMS owns the archive identity, media storage and gallery classifications.
 // Return changed rows, affected gallery assets and whether old media may be released.
-// Polling refreshes its whole gallery after pagination. Events update it per status.
 function social_apply_status(
     PDO $db, array $archive, string $id, ?array $post,
-    bool $reply = false, bool $event = true, ?int $now = null
+    bool $reply = false
 ): array {
     $aid=(int)$archive['id'];
     $owner=$archive['account_id'];
-    if ($id==='' || ($event && !preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/D',$id)) || $aid<1 || !$owner ||
+    if (!preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/D',$id) || $aid<1 || !$owner ||
         ($post!==null && (($post['id'] ?? '')!==$id || ($post['account']['id'] ?? '')!==$owner))) {
         throw new RuntimeException('Invalid status identity');
     }
@@ -32,7 +31,7 @@ function social_apply_status(
         $attachments=array_filter($post['media_attachments'] ?? [],static fn($a)=>
             in_array($a['type'] ?? '',['image','video','gifv','audio'],true) && !empty($a['url'] ?? $a['preview_url'] ?? ''));
         $media=social_status_media($attachments,$aid);
-        if ($event && count($media)!==count($attachments)) throw new RuntimeException('Incomplete Plus media');
+        if (count($media)!==count($attachments)) throw new RuntimeException('Incomplete Plus media');
         $next=['archive_id'=>$aid,'remote_id'=>$id,'uri'=>$post['uri'] ?? '','url'=>$url,
             'content_text'=>social_plain_text($post['content']),'spoiler_text'=>$post['spoiler_text'] ?? '',
             'visibility'=>$post['visibility'],'media_json'=>json_encode($media,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
@@ -41,7 +40,7 @@ function social_apply_status(
     if (!$next && !$old) return [0,0,false];
     if ($next && $old && !array_diff_assoc($next,$old)) return [0,0,false];
     $hasImage=static fn($s)=>$s && in_array('image',array_column(json_decode($s['media_json'],true,512,JSON_THROW_ON_ERROR),'type'),true);
-    $gallery=$event && ($hasImage($old) || $hasImage($next));
+    $gallery=$hasImage($old) || $hasImage($next);
     $candidates=$gallery && $next && personal_photo_gallery_job_enabled()
         ? personal_photo_gallery_prepare_social_candidates($next,$archive) : [];
     $affected=[];
@@ -54,7 +53,7 @@ function social_apply_status(
                 uri=excluded.uri,url=excluded.url,content_text=excluded.content_text,spoiler_text=excluded.spoiler_text,
                 visibility=excluded.visibility,media_json=excluded.media_json,published_at=excluded.published_at,
                 edited_at=excluded.edited_at,author_id=excluded.author_id,updated_at=excluded.updated_at')
-                ->execute([...array_values($next),$now ?? time()]);
+                ->execute([...array_values($next),time()]);
         } else $db->prepare('DELETE FROM plus_social_statuses WHERE archive_id=? AND remote_id=?')->execute($args);
         if ($gallery) {
             $del=$db->prepare("DELETE FROM plus_photo_gallery_occurrences WHERE source_type='social' AND source_id=? RETURNING asset_key");
@@ -99,13 +98,9 @@ function social_apply_events(array $batch): array {
         $q->execute([$aid]);
         $archive=$q->fetch(PDO::FETCH_ASSOC);
         $q->closeCursor();
-        if (!$archive || $archive['account_id']!==$batch['account'] || $connection['account_id']!==$batch['account']) {
+        if (!$archive || social_light_origin()==='' || $archive['instance_url']!==social_light_origin() ||
+            $connection['instance_url']!==social_light_origin() || $archive['account_id']!==$batch['account'] || $connection['account_id']!==$batch['account']) {
             throw new RuntimeException('Plus account mismatch');
-        }
-        // Protect event-owned replies even if a standalone CLI misses its environment.
-        $marker=PUREBLOG_PLUS_DATA_PATH.'/social-events-'.$aid;
-        if (!is_file($marker) && !pureblog_atomic_write_file($marker,'1')) {
-            throw new RuntimeException('Cannot persist event ownership');
         }
         $updated=$assets=0;
         $prune=false;

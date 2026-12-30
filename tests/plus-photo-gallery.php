@@ -94,8 +94,8 @@ try {
     $config['plugins']['settings']['personal-photo-gallery']['positive_tags'] = 'fotografie, wandern';
     $GLOBALS['_pureblog_photo_gallery_config'] = $config;
     photo_gallery_assert(personal_photo_gallery_enabled($config), 'Enabled gallery was not recognized.');
-    photo_gallery_assert(plus_public_route_matches('/gallery', $config)
-        && !plus_public_route_matches('/photos', $config), 'The fast gallery route matcher does not follow the configured route.');
+    photo_gallery_assert(personal_photo_gallery_enabled($config) && personal_photo_gallery_route_matches('/gallery')
+        && !personal_photo_gallery_route_matches('/photos'), 'The fast gallery route matcher does not follow the configured route.');
 
     $legacy = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $legacy->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
@@ -481,7 +481,7 @@ try {
     $frontController = file_get_contents(dirname(__DIR__) . '/index.php');
     photo_gallery_assert(is_string($frontController)
         && str_contains($frontController, '!published_content_slug_exists($requestPath)')
-        && strrpos($frontController, 'plus_dispatch_public_route') > strpos($frontController, 'get_post_by_slug'), 'A plugin route can shadow an existing post or page.');
+        && strrpos($frontController, 'personal_photo_gallery_route_handler') > strpos($frontController, 'get_post_by_slug'), 'A plugin route can shadow an existing post or page.');
     $script = file_get_contents(dirname(__DIR__) . '/assets/js/photo-gallery.js');
     photo_gallery_assert(is_string($script) && strlen($script) < 3000 && !str_contains($script, 'Mehr laden')
         && str_contains($script, 'IntersectionObserver') && str_contains($script, 'window.location.assign'),

@@ -911,6 +911,17 @@ function personal_photo_gallery_schedule_rebuild(): array
     return plus_enqueue_job('photo-gallery.rebuild', [], time(), 5);
 }
 
+// A queue failure must not invalidate an already committed post.
+function personal_photo_gallery_notify(callable $notify, mixed ...$arguments): void
+{
+    if (!personal_photo_gallery_enabled()) return;
+    try {
+        $notify(...$arguments);
+    } catch (Throwable $error) {
+        error_log('Photo gallery notification failed: ' . $error->getMessage());
+    }
+}
+
 function personal_photo_gallery_event_post_saved(array $post, ?string $oldSlug = null, ?string $oldStatus = null): void
 {
     $slug = (string) ($post['slug'] ?? '');

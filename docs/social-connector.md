@@ -1,53 +1,21 @@
-# Social connector
+# GTS Light connector
 
-Pure Blog Plus can optionally connect one Mastodon-compatible account, including a
-single-user GoToSocial or GoToSocial Plus instance. The connection is deliberately an API
-boundary: Pure Blog never reads the social server's database, filesystem, session, or
-configuration, and the social server does not need access to Pure Blog internals. Either
-component remains usable when the other is offline or disconnected.
+The installation configures one HTTPS origin in `PUREBLOG_GTS_LIGHT_ORIGIN`.
+Settings → Social starts OAuth at that origin. The operator must also configure
+the GTS Light event producer and the native job service. OAuth alone does not
+supply events. Existing account and archive IDs remain stable.
 
-The owner enters the HTTPS server origin under **Settings → Social** and authorizes Pure
-Blog through OAuth. Dynamic app registration and the standard Mastodon-compatible API are
-used with the narrow `read:accounts`, `read:statuses`, and `write:statuses` scopes. Client
-credentials and the access token are stored in the private Plus SQLite database. Disconnect
-attempts to revoke the remote token and always removes the active local connection. If the
-server is temporarily unavailable, the revocation credential is isolated in a private retry
-record until a background job confirms revocation.
+## Archive and repair
 
-Starting a new authorization does not disturb the active account. Pure Blog verifies the new
-token and account before switching. Each connected account has its own archive identity;
-previous projections remain frozen, and queued sync or announcement jobs are bound to the
-identity that created them so they cannot run against a later account.
+The native service verifies the owner, visibility and reply chain against GTS.
+The CLI calls `social_apply_events()` with the resulting changes. The CMS
+writes the status, media references and affected gallery occurrences. Failed
+media copies keep the event retryable. Disconnecting preserves the archive.
 
-## Local microblog projection
-
-The background job runner polls the connected account in bounded pages. Public and unlisted
-original statuses are stored as a read-only local projection; replies, boosts, private posts,
-and statuses created as Pure Blog announcements are excluded. Remote edits and deletions are
-reconciled only after a complete successful poll. Supported image, video, and audio attachments are copied through the
-selected Pure Blog media provider, so the public projection does not depend on remote media
-URLs. A failed image copy does not discard its status. Copied media that is no longer referenced
-after a successful reconciliation is removed through the normal retryable media-deletion path.
-
-When the personal photo gallery is enabled, image attachments from these verified original
-statuses become gallery candidates. The stored status author ID must exactly match the immutable
-account ID of its archive, so boosts, quoted foreign media, link cards, and statuses from another
-author cannot enter the gallery. The normal photo classifier still excludes covers, posters,
-screenshots, and other non-photographic images; existing manual gallery overrides remain authoritative.
-
-Enable the public projection to make it available at `/social`. Navigation remains under the
-site owner's control through the normal navigation settings. Disconnecting stops polling but
-keeps the projection and its copied media frozen until the same or another account is
-authorized. Explicitly deleting local media still follows the normal reference checks.
-
-Run the standard Plus worker regularly, for example every minute:
-
-```sh
-php bin/plus-jobs.php 25
-```
-
-The connector schedules its next poll in five minutes after a successful synchronization.
-Normal job retries handle temporary server or network failures.
+A manual or initial sync asks the trusted CLI hook to queue IDs. The ordinary
+event worker verifies these IDs again, including previously archived IDs.
+A missing entry in a listing never authorizes a deletion. No timer polls the
+account and no additional provider is supported.
 
 ## Blog announcements and Micropub
 
@@ -78,5 +46,5 @@ php tests/plus-micropub.php
 ```
 
 The isolated connector contract covers OAuth state and token handling, one-account ownership,
-polling, local media isolation, edits and deletions, idempotent announcements, and the frozen
+event repair, local media isolation, edits and deletions, idempotent announcements, and the frozen
 disconnect behavior.

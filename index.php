@@ -66,9 +66,9 @@ foreach ($customRoutes as $customRoute) {
     exit;
 }
 
-if (plus_public_route_matches($requestPathWithSlash, $config)
+if (personal_photo_gallery_enabled($config) && personal_photo_gallery_route_matches($requestPathWithSlash)
     && !published_content_slug_exists($requestPath)
-    && plus_dispatch_public_route($requestPathWithSlash, $config)) {
+    && personal_photo_gallery_route_handler($requestPathWithSlash)) {
     exit;
 }
 
@@ -90,7 +90,7 @@ $isSingle = !$isTag && $requestPath !== ''
 
 $pageData = $isSingle ? get_page_by_slug($requestPath, false) : null;
 $post = $isSingle && !$pageData ? get_post_by_slug($requestPath, false) : null;
-if ($pageData === null && $post === null && plus_dispatch_public_route($requestPathWithSlash, $config)) {
+if ($pageData === null && $post === null && personal_photo_gallery_enabled($config) && personal_photo_gallery_route_handler($requestPathWithSlash)) {
     exit;
 }
 $tagSlug = $isTag ? normalize_tag($tagParam) : '';

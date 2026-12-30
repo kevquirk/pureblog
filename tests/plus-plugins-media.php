@@ -46,8 +46,8 @@ try {
     $plugins = plus_plugins();
     plugin_media_assert(array_keys($plugins) === ['local-media', 's3-media', 'openai-alt-text', 'personal-photo-gallery'], 'Unexpected bundled plugin set.');
     plugin_media_assert(isset($plugins['openai-alt-text']['capabilities']['media.photo_classification']), 'Bundled photo classifier is missing.');
-    plugin_media_assert(isset($plugins['personal-photo-gallery']['capabilities']['site.route']), 'Gallery route capability is missing.');
-    plugin_media_assert(count($plugins['personal-photo-gallery']['admin_pages'] ?? []) === 1, 'Gallery admin page contract is missing.');
+    plugin_media_assert(function_exists('personal_photo_gallery_route_handler'), 'Gallery handler is missing.');
+    plugin_media_assert(str_contains(file_get_contents(dirname(__DIR__) . '/includes/admin-head.php'), '/admin/gallery.php'), 'Gallery navigation is missing.');
     plugin_media_assert(!plus_plugin_is_enabled('personal-photo-gallery'), 'Personal gallery must be opt-in.');
     plugin_media_assert(plus_plugin_provider('media.storage')['id'] === 'local-media', 'Local media is not the default.');
     plugin_media_assert(plus_enabled_plugin_ids(['plugins' => ['enabled' => []]]) === ['local-media'], 'Local fallback can be disabled.');

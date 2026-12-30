@@ -190,21 +190,24 @@ function social_active_archive_id(?array $connection = null): int
     return max(0, (int) ($connection['active_archive_id'] ?? 0));
 }
 
+function social_light_origin(): string
+{
+    $origin = rtrim((string) getenv('PUREBLOG_GTS_LIGHT_ORIGIN'), '/');
+    if (!preg_match('~^https://[a-z0-9.-]+$~D', $origin)) return '';
+    return $origin;
+}
+
 function social_instance_url(string $value): string
 {
-    $value = rtrim(trim($value), '/');
-    $parts = parse_url($value);
-    if (!is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
-        || empty($parts['host']) || isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment'])
-        || ((string) ($parts['path'] ?? '') !== '' && (string) ($parts['path'] ?? '') !== '/')) {
-        throw new InvalidArgumentException('The social server must be an HTTPS origin.');
+    $origin = social_light_origin();
+    if ($origin === '' || rtrim($value, '/') !== $origin) {
+        throw new RuntimeException('Expected the configured GTS Light server.');
     }
-    $host = strtolower((string) $parts['host']);
+    $host = substr($origin, 8);
     if (filter_var($host, FILTER_VALIDATE_IP) !== false || social_public_ips($host) === []) {
         throw new InvalidArgumentException('The social server must resolve to a public address.');
     }
-    $port = isset($parts['port']) ? ':' . (int) $parts['port'] : '';
-    return 'https://' . $host . $port;
+    return $origin;
 }
 
 function social_public_ips(string $host): array
@@ -314,10 +317,10 @@ function social_callback_url(): string
     return indieauth_endpoint_url('admin/social-callback.php');
 }
 
-function social_begin_connection(string $instanceUrl, ?int $now = null): string
+function social_begin_connection(?int $now = null): string
 {
     $now ??= time();
-    $instanceUrl = social_instance_url($instanceUrl);
+    $instanceUrl = social_instance_url(social_light_origin());
     $registration = social_decode_response(social_http_request('POST', $instanceUrl . '/api/v1/apps', ['form' => [
         'client_name' => 'Pure Blog Plus', 'redirect_uris' => social_callback_url(),
         'scopes' => 'read:accounts read:statuses write:statuses', 'website' => indieauth_base_url(),
@@ -399,7 +402,7 @@ function social_complete_connection(string $code, string $state, ?int $now = nul
         social_revoke_credentials($pending);
         throw $error;
     }
-    social_schedule_sync($now, true);
+    social_schedule_sync($now);
     return social_connection();
 }
 
@@ -495,12 +498,12 @@ function social_syndication_targets(): array
     ]];
 }
 
-function social_schedule_sync(?int $availableAt = null, bool $force = false): array
+function social_schedule_sync(?int $availableAt = null): array
 {
     $availableAt ??= time();
     $archiveId = social_active_archive_id();
     if ($archiveId <= 0 || !social_connected()) throw new RuntimeException('Social synchronization requires an active connection.');
-    $key = $force ? bin2hex(random_bytes(12)) : (string) intdiv($availableAt, 300);
+    $key = bin2hex(random_bytes(12));
     return plus_enqueue_job('social.sync', ['archive_id' => $archiveId], $availableAt, 5, 'social-sync-' . $archiveId . '-' . $key);
 }
 
@@ -559,83 +562,13 @@ function social_status_media(array $attachments, ?int $archiveId = null): array
 
 require_once __DIR__ . '/social-events.php';
 
-function social_sync(?int $now = null): int
+function social_sync(): int
 {
-    if (!is_dir(PUREBLOG_PLUS_DATA_PATH) && !mkdir(PUREBLOG_PLUS_DATA_PATH, 0700, true) && !is_dir(PUREBLOG_PLUS_DATA_PATH)) {
-        throw new RuntimeException('Unable to create social synchronization lock directory.');
-    }
-    $handle = fopen(PUREBLOG_PLUS_DATA_PATH . '/social-sync.lock', 'c');
-    if ($handle === false) throw new RuntimeException('Unable to create social synchronization lock.');
-    @chmod(PUREBLOG_PLUS_DATA_PATH . '/social-sync.lock', 0600);
-    if (!flock($handle, LOCK_EX | LOCK_NB)) {
-        fclose($handle);
-        if (getenv('PUREBLOG_SOCIAL_EVENT_MODE') === '1') throw new RuntimeException('Social archive busy. Retry reconciliation.');
-        return 0;
-    }
-    try {
-        return social_sync_locked($now);
-    } finally {
-        flock($handle, LOCK_UN);
-        fclose($handle);
-    }
-}
-
-function social_sync_locked(?int $now = null): int
-{
-    $now ??= time();
     $connection = social_connection();
     if (!social_connected($connection)) return 0;
-    $archiveId = social_active_archive_id($connection);
-    if ($archiveId <= 0) throw new RuntimeException('The social connection has no archive identity.');
-    if (getenv('PUREBLOG_SOCIAL_EVENT_MODE') === '1' || is_file(PUREBLOG_PLUS_DATA_PATH . '/social-events-' . $archiveId)) {
-        // A paginated account query excludes replies and cannot certify deletions.
-        $recover = $GLOBALS['_pureblog_social_reconcile'] ?? null;
-        if (!is_callable($recover)) throw new RuntimeException('Use the event worker to reconcile this archive.');
-        return $recover($connection);
-    }
-    $archive = ['id' => $archiveId, 'account_id' => $connection['account_id']];
-    $seen = [];
-    $maxId = '';
-    for ($page = 0; $page < 100; $page++) {
-        plus_job_heartbeat();
-        $query = ['limit' => 40, 'exclude_reblogs' => 'true', 'exclude_replies' => 'true'];
-        if ($maxId !== '') $query['max_id'] = $maxId;
-        $statuses = social_decode_response(social_api_request(
-            'GET', '/api/v1/accounts/' . rawurlencode((string) $connection['account_id']) . '/statuses?' . http_build_query($query), [], $connection
-        ), 'Status synchronization');
-        if ($statuses === []) break;
-        foreach ($statuses as $status) {
-            plus_job_heartbeat();
-            if (!is_array($status)) continue;
-            $remoteId = trim((string) ($status['id'] ?? ''));
-            if ($remoteId === '') continue;
-            $maxId = $remoteId;
-            $authorId = trim((string) ($status['account']['id'] ?? ''));
-            if ($authorId === '' || !hash_equals((string) $connection['account_id'], $authorId)
-                || !empty($status['reblog'])) continue;
-            if (!in_array((string) ($status['visibility'] ?? ''), ['public', 'unlisted'], true)) continue;
-            $announcement = plus_database()->prepare('SELECT 1 FROM plus_social_announcements WHERE archive_id=? AND remote_id=?');
-            $announcement->execute([$archiveId, $remoteId]);
-            if ($announcement->fetchColumn() !== false) continue;
-            $seen[$remoteId] = true;
-            social_apply_status(plus_database(), $archive, $remoteId, $status, event: false, now: $now);
-        }
-        if (count($statuses) < 40) break;
-    }
-    if ($page >= 100) throw new RuntimeException('Status synchronization exceeded the page limit.');
-    if ($seen === []) {
-        plus_database()->prepare('DELETE FROM plus_social_statuses WHERE archive_id=?')->execute([$archiveId]);
-    } else {
-        $placeholders = implode(',', array_fill(0, count($seen), '?'));
-        plus_database()->prepare('DELETE FROM plus_social_statuses WHERE archive_id=? AND remote_id NOT IN (' . $placeholders . ')')
-            ->execute(array_merge([$archiveId], array_keys($seen)));
-    }
-    if (personal_photo_gallery_job_enabled()) personal_photo_gallery_sync_social_archive($archiveId, true, false);
-    social_prune_unreferenced_media($archiveId);
-    plus_database()->prepare('UPDATE plus_social_connection SET last_sync_at=?,last_error=\'\',updated_at=? WHERE id=1')->execute([$now, $now]);
-    social_schedule_sync($now + 300);
-    cache_clear();
-    return count($seen);
+    $recover = $GLOBALS['_pureblog_social_reconcile'] ?? null;
+    if (PHP_SAPI !== 'cli' || getenv('PUREBLOG_SOCIAL_EVENT_MODE') !== '1' || !is_callable($recover)) throw new RuntimeException('Use the event worker to reconcile this archive.');
+    return $recover($connection);
 }
 
 function social_prune_unreferenced_media(int $archiveId): void
