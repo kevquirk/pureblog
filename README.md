@@ -28,7 +28,7 @@ remain private moderation data and are not rendered as public comments.
 The [built-in media pipeline](docs/plugins.md) keeps local media as the standalone default
 and lets an owner explicitly select optional storage and alt-text providers.
 The optional [social connector](docs/social-connector.md) connects one GTS Light
-account through OAuth, keeps a local read-only microblog projection, and can announce selected
+account through OAuth, uses the shared Social archive, and can announce selected
 blog posts without making either product depend on the other.
 
 ## Persistent content projection

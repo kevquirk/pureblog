@@ -71,7 +71,6 @@ return [
         'rsvp_no'               => 'Nein',
         'rsvp_maybe'            => 'Vielleicht',
         'rsvp_interested'       => 'Interessiert',
-        'social_description'    => 'Kurze Beiträge aus dem verbundenen Social-Media-Konto.',
         'photo_gallery_title'       => 'Fotos',
         'photo_gallery_description' => 'Eine chronologische Auswahl eigener Fotografien aus dem Blog.',
         'photo_gallery_intro'       => 'Fotografien aus Geschichten, Orten und Momenten, die in diesem Blog veröffentlicht wurden.',

@@ -65,7 +65,6 @@ return [
         'rsvp_no'               => 'No',
         'rsvp_maybe'            => 'Maybe',
         'rsvp_interested'       => 'Interested',
-        'social_description'    => 'Short posts archived from the connected social account.',
         'photo_gallery_title'       => 'Photos',
         'photo_gallery_description' => 'A chronological selection of photographs from the blog.',
         'photo_gallery_intro'       => 'Photographs from stories, places, and moments published on this blog.',
