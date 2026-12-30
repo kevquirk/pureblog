@@ -28,7 +28,6 @@ const PUREBLOG_CONTENT_IMAGES_PATH = PUREBLOG_BASE_PATH . '/content/images';
 if (!defined('PUREBLOG_MEDIA_PATH')) {
     define('PUREBLOG_MEDIA_PATH', PUREBLOG_BASE_PATH . '/content/media');
 }
-const PUREBLOG_BUNDLED_PLUGINS_PATH = PUREBLOG_BASE_PATH . '/includes/plugins';
 const PUREBLOG_CONTENT_CSS_PATH = PUREBLOG_BASE_PATH . '/content/css';
 const PUREBLOG_HOOKS_PATH = PUREBLOG_BASE_PATH . '/config/hooks.php';
 const PUREBLOG_CACHE_PATH = PUREBLOG_BASE_PATH . '/cache';

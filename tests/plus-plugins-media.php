@@ -40,18 +40,16 @@ define('PUREBLOG_MEDIA_PATH', $root . '/public-media');
 try {
     require dirname(__DIR__) . '/functions.php';
 
-    plugin_media_assert(plus_has_capability('plugins.bundled', 1, 0), 'Plugin capability missing.');
+    plugin_media_assert(!function_exists('plus_register_plugin') && !plus_has_capability('plugins.bundled', 1, 0), 'Plugin API still exposed.');
     plugin_media_assert(plus_has_capability('media.pipeline', 1, 0), 'Media capability missing.');
     plugin_media_assert(!is_dir(PUREBLOG_PLUS_DATA_PATH), 'Plugin discovery initialized storage eagerly.');
-    $plugins = plus_plugins();
-    plugin_media_assert(array_keys($plugins) === ['local-media', 's3-media', 'openai-alt-text', 'personal-photo-gallery'], 'Unexpected bundled plugin set.');
-    plugin_media_assert(isset($plugins['openai-alt-text']['capabilities']['media.photo_classification']), 'Bundled photo classifier is missing.');
+    plugin_media_assert(function_exists('plus_openai_photo_classify'), 'Missing classifier.');
     plugin_media_assert(function_exists('personal_photo_gallery_route_handler'), 'Gallery handler is missing.');
     plugin_media_assert(str_contains(file_get_contents(dirname(__DIR__) . '/includes/admin-head.php'), '/admin/gallery.php'), 'Gallery navigation is missing.');
-    plugin_media_assert(!plus_plugin_is_enabled('personal-photo-gallery'), 'Personal gallery must be opt-in.');
-    plugin_media_assert(plus_plugin_provider('media.storage')['id'] === 'local-media', 'Local media is not the default.');
-    plugin_media_assert(plus_enabled_plugin_ids(['plugins' => ['enabled' => []]]) === ['local-media'], 'Local fallback can be disabled.');
-    $prepared = plus_prepare_plugin_configuration(default_config(), [
+    plugin_media_assert(!personal_photo_gallery_enabled(), 'Personal gallery must be opt-in.');
+    plugin_media_assert(plus_storage_id() === 'local-media', 'Local media is not the default.');
+    plugin_media_assert(plus_storage_id(null, ['plugins' => ['enabled' => []]]) === 'local-media', 'Local fallback can be disabled.');
+    $prepared = plus_prepare_media_configuration(default_config(), [
         'enabled' => ['s3-media'],
         'provider' => ['media.storage' => 's3-media', 'media.alt_suggestion' => ''],
         'settings' => ['s3-media' => [
@@ -63,7 +61,7 @@ try {
     plugin_media_assert($prepared['plugins']['enabled'] === ['s3-media', 'local-media'], 'Selected provider was not enabled with fallback.');
     $configured = default_config();
     $configured['plugins'] = $prepared['plugins'];
-    plugin_media_assert(plus_plugin_provider('media.storage', null, $configured)['id'] === 's3-media', 'Configured storage provider was ignored.');
+    plugin_media_assert(plus_storage_id(null, $configured) === 's3-media', 'Configured storage provider was ignored.');
     $signed = plus_s3_signature_headers(
         'PUT', '/bucket/media/test.txt', 'abc', 'text/plain', 'example.com:8446',
         'test', 'access', 'secret', '20261115T120000Z'
@@ -72,22 +70,22 @@ try {
         str_ends_with($signed['authorization'], 'Signature=870056166f61a9146a2c923f83330499bbb0ce947c809a7300cac266fa3735e5'),
         'S3 Signature Version 4 contract changed.'
     );
-    $s3PluginSource = file_get_contents(dirname(__DIR__) . '/includes/plugins/s3-media.php');
+    $s3PluginSource = file_get_contents(dirname(__DIR__) . '/includes/plus/s3-media.php');
     plugin_media_assert(is_string($s3PluginSource) && !str_contains($s3PluginSource, 'file_get_contents((string) $file[\'path\'])'), 'S3 uploads still buffer complete media files.');
-    $altPluginSource = file_get_contents(dirname(__DIR__) . '/includes/plugins/openai-alt-text.php');
+    $altPluginSource = file_get_contents(dirname(__DIR__) . '/includes/plus/openai-alt-text.php');
     plugin_media_assert(is_string($altPluginSource) && !str_contains($altPluginSource, 'base64_encode'), 'Alt-text requests still duplicate complete images in memory.');
     plugin_media_assert(str_contains($altPluginSource, "'store' => false"), 'OpenAI media requests can retain gallery inputs.');
-    $invalidPrepared = plus_prepare_plugin_configuration(default_config(), [
+    $invalidPrepared = plus_prepare_media_configuration(default_config(), [
         'provider' => ['media.storage' => 's3-media', 'media.alt_suggestion' => ''],
         'settings' => ['s3-media' => ['endpoint' => 'http://private.test']],
     ]);
     plugin_media_assert(count($invalidPrepared['errors']) > 0, 'Incomplete or insecure provider settings were accepted.');
     try {
-        plus_register_plugin(['id' => '../remote', 'name' => 'Remote', 'version' => '1.0.0', 'api_version' => 1]);
-        throw new RuntimeException('Unsafe plugin identifier was accepted.');
-    } catch (InvalidArgumentException) {
+        plus_storage_id('unknown');
+        throw new RuntimeException('Unexpected storage accepted.');
+    } catch (RuntimeException $error) {
+        plugin_media_assert(str_contains($error->getMessage(), 'disabled'), 'Invalid storage fallback.');
     }
-
     if (!extension_loaded('gd')) throw new RuntimeException('GD is required for this media contract test.');
     $upload = $root . '/upload.png';
     mkdir($root, 0700, true);
@@ -194,21 +192,11 @@ try {
     }
     plugin_media_assert(is_file($unsupported), 'Rejected upload was moved into media storage.');
 
-    $deleteAttempts = 0;
-    $GLOBALS['_pureblog_test_delete_handler'] = static function () use (&$deleteAttempts): void {
-        $deleteAttempts++;
-        if ($deleteAttempts === 1) throw new RuntimeException('Synthetic provider delete failure.');
-    };
-    plus_register_plugin([
-        'id' => 'test-delete', 'name' => 'Test delete', 'version' => '1.0.0',
-        'api_version' => PUREBLOG_PLUGIN_API_VERSION,
-        'capabilities' => ['media.delete' => $GLOBALS['_pureblog_test_delete_handler']], 'settings' => [],
-    ]);
     $readOnlyId = bin2hex(random_bytes(16));
     plus_database()->prepare(
         'INSERT INTO plus_media (id,provider_id,url,mime_type,original_name,variants_json,provider_data_json,local_source,created_at) '
         . 'VALUES (?,?,?,?,?,?,?,?,?)'
-    )->execute([$readOnlyId, 'test-delete', 'https://media.example.test/archive.jpg', 'image/jpeg', 'archive.jpg', '{}', '{"read_only":true}', '', time()]);
+    )->execute([$readOnlyId, 'local-media', 'https://media.example.test/archive.jpg', 'image/jpeg', 'archive.jpg', '{}', '{"read_only":true}', '', time()]);
     $readOnlyMedia = plus_media_by_id($readOnlyId);
     plugin_media_assert(is_array($readOnlyMedia) && !plus_media_can_delete($readOnlyMedia), 'Read-only media was exposed as deletable.');
     try {
@@ -217,7 +205,7 @@ try {
     } catch (RuntimeException $error) {
         plugin_media_assert(str_contains($error->getMessage(), 'Read-only'), 'Read-only media returned the wrong deletion error.');
     }
-    plugin_media_assert(plus_media_by_id($readOnlyId)['delete_state'] === 'active' && $deleteAttempts === 0,
+    plugin_media_assert(plus_media_by_id($readOnlyId)['delete_state'] === 'active',
         'A read-only deletion attempt mutated media state or reached its provider.');
     plus_database()->prepare('DELETE FROM plus_media WHERE id=?')->execute([$readOnlyId]);
     $retrySource = $root . '/retry-source.jpg';
@@ -226,23 +214,23 @@ try {
     plus_database()->prepare(
         'INSERT INTO plus_media (id,provider_id,url,mime_type,original_name,variants_json,provider_data_json,local_source,created_at) '
         . 'VALUES (?,?,?,?,?,?,?,?,?)'
-    )->execute([$retryId, 'test-delete', 'https://media.example.test/retry.jpg', 'image/jpeg', 'retry.jpg', '{}', '{}', $retrySource, time()]);
+    )->execute([$retryId, 'local-media', 'https://media.example.test/retry.jpg', 'image/jpeg', 'retry.jpg', '{}', '{"files":["../bad"]}', $retrySource, time()]);
     try {
         plus_delete_media($retryId);
         throw new RuntimeException('Synthetic provider deletion did not fail.');
     } catch (RuntimeException $error) {
-        plugin_media_assert(str_contains($error->getMessage(), 'Synthetic'), 'Unexpected provider deletion error.');
+        plugin_media_assert(str_contains($error->getMessage(), 'invalid'), 'Unexpected provider deletion error.');
     }
     plugin_media_assert(plus_media_by_id($retryId)['delete_state'] === 'deleting', 'Failed deletion was not retained as retryable state.');
+    plus_database()->prepare("UPDATE plus_media SET provider_data_json='{}' WHERE id=?")->execute([$retryId]);
     plugin_media_assert(plus_delete_media($retryId), 'Retryable media deletion did not complete.');
-    unset($GLOBALS['_pureblog_test_delete_handler']);
 
     plugin_media_assert(plus_delete_media($media['id']), 'Managed media could not be deleted.');
     plugin_media_assert(plus_media_by_url($media['url']) === null, 'Deleted media record remains.');
     foreach ($publicVariantPaths as $path) plugin_media_assert(!is_file($path), 'Deleted media variant remains.');
     plugin_media_assert(plus_delete_media($video['id']), 'Managed video could not be deleted.');
 
-    echo "PASS: bundled plugin trust, local provider, shared media storage, automatic missing alt text, prepared formats, responsive variants, authored alt text and deletion\n";
+    echo "PASS: fixed media settings, local provider, shared media storage, automatic missing alt text, prepared formats, responsive variants, authored alt text and deletion\n";
 } finally {
     plugin_media_remove_tree($root);
 }

@@ -134,7 +134,7 @@ plus_register_migration('0015_personal_photo_gallery_sources', static function (
 function personal_photo_gallery_settings(?array $config = null): array
 {
     $config ??= personal_photo_gallery_config();
-    $saved = plus_plugin_settings('personal-photo-gallery', $config);
+    $saved = plus_media_settings('personal-photo-gallery', $config);
     $route = strtolower(trim((string) ($saved['route'] ?? 'gallery'), "/ \t\n\r\0\x0B"));
     if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $route) !== 1) $route = 'gallery';
     $title = trim((string) ($saved['title'] ?? ''));
@@ -146,13 +146,13 @@ function personal_photo_gallery_settings(?array $config = null): array
 
 function personal_photo_gallery_enabled(?array $config = null): bool
 {
-    return plus_plugin_is_enabled('personal-photo-gallery', $config ?? personal_photo_gallery_config());
+    return in_array('personal-photo-gallery', (array) (($config ?? personal_photo_gallery_config())['plugins']['enabled'] ?? []), true);
 }
 
 /** @return list<string> */
 function personal_photo_gallery_positive_tags(?array $config = null): array
 {
-    $saved = plus_plugin_settings('personal-photo-gallery', $config ?? personal_photo_gallery_config());
+    $saved = plus_media_settings('personal-photo-gallery', $config ?? personal_photo_gallery_config());
     $raw = (string) ($saved['positive_tags'] ?? '');
     $tags = [];
     foreach (preg_split('/[,;\n]+/u', $raw) ?: [] as $tag) {
@@ -426,7 +426,7 @@ function personal_photo_gallery_prune_orphan_assets(PDO $database): void
 }
 
 /** @param list<string> $assetKeys */
-function personal_photo_gallery_classify_assets(array $assetKeys): void
+function personal_photo_gallery_classify_assets(array $assetKeys, ?callable $classify = null): void
 {
     $database = plus_database();
     $classificationError = null;
@@ -440,7 +440,7 @@ function personal_photo_gallery_classify_assets(array $assetKeys): void
         if ($hasOccurrence->fetchColumn() === false) continue;
         plus_job_heartbeat();
         try {
-            personal_photo_gallery_classify($assetKey);
+            personal_photo_gallery_classify($assetKey, $classify);
         } catch (Throwable $error) {
             $classificationError ??= $error;
         }
@@ -657,19 +657,18 @@ function personal_photo_gallery_schedule_classifications(array $assetKeys): int
     return $scheduled;
 }
 
-/** @return array{id:string,version:string,handler:callable,settings:array<string,mixed>}|null */
+/** @return array{id:string,version:string,settings:array<string,mixed>}|null */
 function personal_photo_gallery_classifier(): ?array
 {
     $config = personal_photo_gallery_config();
     $id = trim((string) ($config['plugins']['providers']['media.photo_classification'] ?? ''));
     if ($id === '') return null;
-    $provider = plus_plugin_provider('media.photo_classification', $id, $config);
-    $model = trim((string) ($provider['settings']['model'] ?? ''));
+    $settings = plus_openai_settings('media.photo_classification', $config);
+    $model = trim((string) ($settings['model'] ?? ''));
     return [
         'id' => $id,
-        'version' => (string) ($provider['plugin']['version'] ?? '') . ($model !== '' ? ':' . $model : ''),
-        'handler' => $provider['handler'],
-        'settings' => $provider['settings'],
+        'version' => '1.1.0' . ($model !== '' ? ':' . $model : ''),
+        'settings' => $settings,
     ];
 }
 
@@ -713,7 +712,7 @@ function personal_photo_gallery_local_decision(array $asset, ?array $config = nu
     return null;
 }
 
-function personal_photo_gallery_classify(string $assetKey): array
+function personal_photo_gallery_classify(string $assetKey, ?callable $classify = null): array
 {
     $query = plus_database()->prepare(
         'SELECT a.*,m.id AS media_id,m.capture_metadata,m.capture_time,o.context_text,o.alt_text,o.caption,o.source_title '
@@ -792,7 +791,7 @@ function personal_photo_gallery_classify(string $assetKey): array
         try {
             $media = plus_media_by_id((string) $asset['media_id']);
             if ($media === null) throw new RuntimeException('Managed gallery media is unavailable.');
-            $result = ($classifier['handler'])($media, (string) $asset['context_text'], $classifier['settings']);
+            $result = ($classify ?? plus_openai_photo_classify(...))($media, (string) $asset['context_text'], $classifier['settings']);
             if (!is_array($result)) throw new RuntimeException('Photo classifier returned an invalid result.');
             $allowed = ['camera_photo','photo_of_physical_artwork','flat_artwork','screenshot','illustration','document','unknown'];
             $visualClass = (string) ($result['class'] ?? 'unknown');
@@ -967,7 +966,7 @@ function personal_photo_gallery_rebuild_job(array $payload): void
 }
 
 /** @param array<string,mixed> $payload */
-function personal_photo_gallery_classify_job(array $payload): void
+function personal_photo_gallery_classify_job(array $payload, ?callable $classify = null): void
 {
     if (!personal_photo_gallery_job_enabled()) return;
     $assetKey = (string) ($payload['asset_key'] ?? '');
@@ -975,7 +974,7 @@ function personal_photo_gallery_classify_job(array $payload): void
         throw new InvalidArgumentException('Invalid gallery asset.');
     }
     try {
-        personal_photo_gallery_classify_assets([$assetKey]);
+        personal_photo_gallery_classify_assets([$assetKey], $classify);
     } finally {
         cache_clear();
     }

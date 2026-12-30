@@ -302,12 +302,14 @@ function plus_store_uploaded_media(array $file, bool $requireUploadedFile = true
                 $generated[] = $variant['path'];
             }
         }
-        $provider = plus_plugin_provider('media.storage', $providerId);
+        $storage = plus_storage_id($providerId);
         $asset = [
             'id' => $id, 'mime_type' => $mime, 'width' => $width, 'height' => $height,
             'created_at' => $createdAt, 'original_name' => (string) ($file['name'] ?? $originalName),
         ];
-        $stored = ($provider['handler'])($asset, $files, $provider['settings']);
+        $stored = $storage === 's3-media'
+            ? plus_s3_media_store($asset, $files, plus_media_settings('s3-media'))
+            : plus_local_media_store($asset, $files, []);
         $url = trim((string) ($stored['url'] ?? ''));
         $variants = (array) ($stored['variants'] ?? []);
         if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)) {
@@ -323,13 +325,13 @@ function plus_store_uploaded_media(array $file, bool $requireUploadedFile = true
             . 'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
         );
         $statement->execute([
-            $id, $provider['id'], $url, $mime, basename((string) ($file['name'] ?? $originalName)), $width ?: null, $height ?: null,
+            $id, $storage, $url, $mime, basename((string) ($file['name'] ?? $originalName)), $width ?: null, $height ?: null,
             json_encode($variants, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             json_encode((array) ($stored['provider_data'] ?? []), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             $source, $createdAt, $captureEvidence['capture_metadata'] ? 1 : 0, $captureEvidence['capture_time'] ? 1 : 0, '',
         ]);
         return [
-            'id' => $id, 'provider' => $provider['id'], 'url' => $url, 'mime_type' => $mime,
+            'id' => $id, 'provider' => $storage, 'url' => $url, 'mime_type' => $mime,
             'width' => $width, 'height' => $height, 'variants' => $variants,
         ];
     } catch (Throwable $error) {
@@ -513,8 +515,7 @@ function plus_media_is_read_only(array $media): bool
 function plus_media_can_delete(array $media): bool
 {
     if (plus_media_is_read_only($media)) return false;
-    $plugin = plus_plugins()[(string) ($media['provider_id'] ?? '')] ?? null;
-    return is_callable($plugin['capabilities']['media.delete'] ?? null);
+    return in_array($media['provider_id'] ?? '', ['local-media', 's3-media'], true);
 }
 
 function plus_delete_media(string $id): bool
@@ -528,11 +529,10 @@ function plus_delete_media(string $id): bool
         || (function_exists('social_media_is_referenced') && social_media_is_referenced((string) $media['url']))) {
         throw new RuntimeException('Referenced media cannot be deleted.');
     }
-    $plugin = plus_plugins()[(string) $media['provider_id']] ?? null;
-    $handler = $plugin['capabilities']['media.delete'] ?? null;
-    if (!is_callable($handler)) throw new RuntimeException('Media provider cannot delete this asset.');
+    if (!plus_media_can_delete($media)) throw new RuntimeException('Media provider cannot delete this asset.');
     plus_database()->prepare("UPDATE plus_media SET delete_state='deleting' WHERE id=?")->execute([$id]);
-    $handler($media, plus_plugin_settings((string) $media['provider_id']));
+    if ($media['provider_id'] === 's3-media') plus_s3_media_delete($media, plus_media_settings('s3-media'));
+    else plus_local_media_delete($media, []);
     $source = (string) $media['local_source'];
     if (is_file($source) && !unlink($source)) throw new RuntimeException('Private media source could not be deleted.');
     plus_database()->prepare('DELETE FROM plus_media WHERE id=?')->execute([$id]);
@@ -545,7 +545,7 @@ function plus_alt_suggestions_enabled(?array $config = null): bool
     $id = trim((string) ($config['plugins']['providers']['media.alt_suggestion'] ?? ''));
     if ($id === '') return false;
     try {
-        plus_plugin_provider('media.alt_suggestion', $id, $config);
+        plus_openai_settings('media.alt_suggestion', $config);
         return true;
     } catch (Throwable) {
         return false;
@@ -558,8 +558,7 @@ function plus_suggest_media_alt(string $url, string $context): string
     if ($media === null || !str_starts_with((string) $media['mime_type'], 'image/')) {
         throw new InvalidArgumentException('Unknown image.');
     }
-    $provider = plus_plugin_provider('media.alt_suggestion');
-    $suggestion = ($provider['handler'])($media, mb_substr($context, 0, 2500), $provider['settings']);
+    $suggestion = plus_openai_alt_text_suggest($media, mb_substr($context, 0, 2500), plus_openai_settings('media.alt_suggestion'));
     $suggestion = trim(preg_replace('/\s+/u', ' ', (string) $suggestion) ?? '');
     if ($suggestion === '') throw new RuntimeException('Alt-text suggestion was empty.');
     $suggestion = mb_substr($suggestion, 0, 1500);

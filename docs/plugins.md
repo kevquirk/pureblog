@@ -1,10 +1,8 @@
-# Bundled plugins
+# Media and gallery settings
 
-Pure Blog Plus ships an internal plugin contract for reviewed providers used by the owning
-deployment. It may change together with fischr.org and is not a public compatibility promise.
-The Plugins settings page enables them and selects one provider for each exclusive
-capability. This first contract deliberately does not scan arbitrary directories, install
-ZIP files, or download executable code.
+Storage, image assistance and gallery operations are built into the CMS.
+The existing settings URL and configuration keys remain stable. Local storage
+is always available. Using an external service requires explicit configuration.
 
 ## Standalone behavior
 
@@ -46,7 +44,7 @@ up to 2,500 characters of editorial context are sent to the configured OpenAI AP
 The returned text is stored as the editable media description and inserted as alt text only
 when the relevant occurrence is empty. Micropub media uploads generate the same reusable
 description; create and update requests copy it into empty Markdown, HTML, or structured photo
-alt text. Micropub clients can provide their own alt text without this plugin, and that value
+alt text. Micropub clients can provide their own alt text without this service, and that value
 always wins. The standalone CMS never requires an AI service. Generation failures never fail
 the media upload or post save.
 
@@ -82,15 +80,9 @@ provider. If provider or local cleanup fails, the record remains retryable and a
 continues the same idempotent deletion.
 
 Plugin secrets are saved in the existing private PHP configuration file. They are never
-rendered back into the settings form. Disabling an optional plugin leaves Markdown, media
+rendered back into the settings form. Disabling an optional feature leaves Markdown, media
 records, and already published URLs unchanged.
 
-## API contract
-
-Every bundled manifest declares a stable identifier, semantic version, plugin API major,
-settings schema, and callable capabilities. Core validation rejects malformed identifiers,
-unknown API majors, invalid settings schemas, duplicate registrations, disabled providers,
-and providers that do not implement the selected capability. The initial API major is `1`.
 The gallery owns its route, navigation entry and content notifications directly.
 A published article or page takes precedence over the configured gallery path.
 

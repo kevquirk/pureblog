@@ -6,14 +6,14 @@ require __DIR__ . '/bootstrap.php';
 
 $config = load_config();
 $fontStack = font_stack_css($config['theme']['admin_font_stack'] ?? 'sans');
-$plugins = plus_plugins();
+$plugins = PLUS_MEDIA_FIELDS;
 $errors = [];
 $notice = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $previousConfig = $config;
     verify_csrf();
-    $prepared = plus_prepare_plugin_configuration($config, $_POST);
+    $prepared = plus_prepare_media_configuration($config, $_POST);
     foreach ($prepared['errors'] as $error) {
         $errors[] = match ($error['code']) {
             'required' => t('admin.settings.plugins.error_required', ['field' => $error['field'], 'plugin' => $error['plugin']]),
@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$enabled = plus_enabled_plugin_ids($config);
+$enabled = (array) ($config['plugins']['enabled'] ?? []);
 $providers = (array) ($config['plugins']['providers'] ?? []);
 $adminTitle = t('admin.settings.plugins.page_title');
 $settingsSaveFormId = 'settings-form';
@@ -54,38 +54,38 @@ require __DIR__ . '/../includes/admin-head.php';
             <span class="title"><?= e(t('admin.settings.plugins.section_providers')) ?></span>
             <label for="storage-provider"><b><?= e(t('admin.settings.plugins.storage_provider')) ?></b></label>
             <select id="storage-provider" name="provider[media.storage]">
-                <?php foreach ($plugins as $id => $plugin): if (!isset($plugin['capabilities']['media.storage'])) continue; ?>
-                    <option value="<?= e($id) ?>"<?= ($providers['media.storage'] ?? 'local-media') === $id ? ' selected' : '' ?>><?= e(plus_plugin_label($plugin, 'name')) ?></option>
+                <?php foreach (['local-media', 's3-media'] as $id): $plugin = $plugins[$id]; ?>
+                    <option value="<?= e($id) ?>"<?= ($providers['media.storage'] ?? 'local-media') === $id ? ' selected' : '' ?>><?= e(plus_media_label($plugin, 'name')) ?></option>
                 <?php endforeach; ?>
             </select>
             <label for="alt-provider"><b><?= e(t('admin.settings.plugins.alt_provider')) ?></b></label>
             <select id="alt-provider" name="provider[media.alt_suggestion]">
                 <option value=""><?= e(t('admin.settings.plugins.none')) ?></option>
-                <?php foreach ($plugins as $id => $plugin): if (!isset($plugin['capabilities']['media.alt_suggestion'])) continue; ?>
-                    <option value="<?= e($id) ?>"<?= ($providers['media.alt_suggestion'] ?? '') === $id ? ' selected' : '' ?>><?= e(plus_plugin_label($plugin, 'name')) ?></option>
+                <?php foreach (['openai-alt-text'] as $id): $plugin = $plugins[$id]; ?>
+                    <option value="<?= e($id) ?>"<?= ($providers['media.alt_suggestion'] ?? '') === $id ? ' selected' : '' ?>><?= e(plus_media_label($plugin, 'name')) ?></option>
                 <?php endforeach; ?>
             </select>
             <label for="photo-provider"><b><?= e(t('admin.settings.plugins.photo_provider')) ?></b></label>
             <select id="photo-provider" name="provider[media.photo_classification]">
                 <option value=""><?= e(t('admin.settings.plugins.none')) ?></option>
-                <?php foreach ($plugins as $id => $plugin): if (!isset($plugin['capabilities']['media.photo_classification'])) continue; ?>
-                    <option value="<?= e($id) ?>"<?= ($providers['media.photo_classification'] ?? '') === $id ? ' selected' : '' ?>><?= e(plus_plugin_label($plugin, 'name')) ?></option>
+                <?php foreach (['openai-alt-text'] as $id): $plugin = $plugins[$id]; ?>
+                    <option value="<?= e($id) ?>"<?= ($providers['media.photo_classification'] ?? '') === $id ? ' selected' : '' ?>><?= e(plus_media_label($plugin, 'name')) ?></option>
                 <?php endforeach; ?>
             </select>
         </section>
         <?php foreach ($plugins as $id => $plugin): ?>
             <section class="settings-section">
-                <span class="title"><?= e(plus_plugin_label($plugin, 'name')) ?></span>
-                <p><?= e(plus_plugin_label($plugin, 'description')) ?></p>
+                <span class="title"><?= e(plus_media_label($plugin, 'name')) ?></span>
+                <p><?= e(plus_media_label($plugin, 'description')) ?></p>
                 <?php if ($id === 'local-media'): ?>
                     <p><b><?= e(t('admin.settings.plugins.required')) ?></b></p>
                     <input type="hidden" name="enabled[]" value="local-media">
                 <?php else: ?>
                     <label><input type="checkbox" name="enabled[]" value="<?= e($id) ?>"<?= in_array($id, $enabled, true) ? ' checked' : '' ?>> <?= e(t('admin.settings.plugins.enabled')) ?></label>
                 <?php endif; ?>
-                <?php $values = plus_plugin_settings($id, $config); ?>
+                <?php $values = plus_media_settings($id, $config); ?>
                 <?php foreach ($plugin['settings'] as $key => $definition): ?>
-                    <label for="plugin-<?= e($id . '-' . $key) ?>"><b><?= e(plus_plugin_setting_label($definition, $key)) ?></b></label>
+                    <label for="plugin-<?= e($id . '-' . $key) ?>"><b><?= e(plus_media_setting_label($definition, $key)) ?></b></label>
                     <?php if (($definition['type'] ?? '') === 'checkbox'): ?>
                         <input id="plugin-<?= e($id . '-' . $key) ?>" type="checkbox" name="settings[<?= e($id) ?>][<?= e($key) ?>]" value="1"<?= !empty($values[$key]) ? ' checked' : '' ?>>
                     <?php elseif (($definition['type'] ?? '') === 'select'): ?>
