@@ -966,7 +966,7 @@ function personal_photo_gallery_rebuild_job(array $payload): void
 }
 
 /** @param array<string,mixed> $payload */
-function personal_photo_gallery_classify_job(array $payload, ?callable $classify = null): void
+function personal_photo_gallery_classify_job(array $payload, array $job = [], ?callable $classify = null): void
 {
     if (!personal_photo_gallery_job_enabled()) return;
     $assetKey = (string) ($payload['asset_key'] ?? '');

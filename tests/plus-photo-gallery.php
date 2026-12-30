@@ -261,11 +261,11 @@ try {
     photo_gallery_assert(personal_photo_gallery_schedule_classifications([$keys['camera'], $keys['cover']]) === 0,
         'A repeated rebuild duplicated pending gallery classification work.');
     $database->exec("DELETE FROM plus_jobs WHERE type='photo-gallery.classify'");
-    personal_photo_gallery_classify_job(['asset_key' => $keys['camera']], $classify);
+    personal_photo_gallery_classify_job(['asset_key' => $keys['camera']], ['type' => 'photo-gallery.classify'], $classify);
     photo_gallery_assert((personal_photo_gallery_classification($keys['camera'])['automatic_state'] ?? '') === 'visible',
         'The bounded gallery classification job did not publish its result.');
     try {
-        personal_photo_gallery_classify_job(['asset_key' => 'invalid'], $classify);
+        personal_photo_gallery_classify_job(['asset_key' => 'invalid'], ['type' => 'photo-gallery.classify'], $classify);
         throw new RuntimeException('Invalid classification payload was accepted.');
     } catch (InvalidArgumentException) {
     }
