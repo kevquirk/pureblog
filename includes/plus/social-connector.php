@@ -557,6 +557,8 @@ function social_status_media(array $attachments, ?int $archiveId = null): array
     return $result;
 }
 
+require_once __DIR__ . '/social-events.php';
+
 function social_sync(?int $now = null): int
 {
     if (!is_dir(PUREBLOG_PLUS_DATA_PATH) && !mkdir(PUREBLOG_PLUS_DATA_PATH, 0700, true) && !is_dir(PUREBLOG_PLUS_DATA_PATH)) {
@@ -565,7 +567,11 @@ function social_sync(?int $now = null): int
     $handle = fopen(PUREBLOG_PLUS_DATA_PATH . '/social-sync.lock', 'c');
     if ($handle === false) throw new RuntimeException('Unable to create social synchronization lock.');
     @chmod(PUREBLOG_PLUS_DATA_PATH . '/social-sync.lock', 0600);
-    if (!flock($handle, LOCK_EX | LOCK_NB)) { fclose($handle); return 0; }
+    if (!flock($handle, LOCK_EX | LOCK_NB)) {
+        fclose($handle);
+        if (getenv('PUREBLOG_SOCIAL_EVENT_MODE') === '1') throw new RuntimeException('Social archive busy. Retry reconciliation.');
+        return 0;
+    }
     try {
         return social_sync_locked($now);
     } finally {
@@ -581,6 +587,13 @@ function social_sync_locked(?int $now = null): int
     if (!social_connected($connection)) return 0;
     $archiveId = social_active_archive_id($connection);
     if ($archiveId <= 0) throw new RuntimeException('The social connection has no archive identity.');
+    if (getenv('PUREBLOG_SOCIAL_EVENT_MODE') === '1' || is_file(PUREBLOG_PLUS_DATA_PATH . '/social-events-' . $archiveId)) {
+        // A paginated account query excludes replies and cannot certify deletions.
+        $recover = $GLOBALS['_pureblog_social_reconcile'] ?? null;
+        if (!is_callable($recover)) throw new RuntimeException('Use the event worker to reconcile this archive.');
+        return $recover($connection);
+    }
+    $archive = ['id' => $archiveId, 'account_id' => $connection['account_id']];
     $seen = [];
     $maxId = '';
     for ($page = 0; $page < 100; $page++) {
@@ -605,19 +618,7 @@ function social_sync_locked(?int $now = null): int
             $announcement->execute([$archiveId, $remoteId]);
             if ($announcement->fetchColumn() !== false) continue;
             $seen[$remoteId] = true;
-            $media = social_status_media((array) ($status['media_attachments'] ?? []), $archiveId);
-            $statusUrl = social_https_url((string) ($status['url'] ?? ''));
-            if ($statusUrl === '') continue;
-            plus_database()->prepare(
-                'INSERT INTO plus_social_statuses (archive_id,remote_id,uri,url,content_text,spoiler_text,visibility,media_json,published_at,edited_at,updated_at,author_id) '
-                . 'VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(archive_id,remote_id) DO UPDATE SET uri=excluded.uri,url=excluded.url,'
-                . 'content_text=excluded.content_text,spoiler_text=excluded.spoiler_text,visibility=excluded.visibility,'
-                . 'media_json=excluded.media_json,published_at=excluded.published_at,edited_at=excluded.edited_at,'
-                . 'updated_at=excluded.updated_at,author_id=excluded.author_id'
-            )->execute([$archiveId, $remoteId, (string) ($status['uri'] ?? ''), $statusUrl,
-                social_plain_text((string) ($status['content'] ?? '')), (string) ($status['spoiler_text'] ?? ''),
-                (string) $status['visibility'], json_encode($media, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-                (string) ($status['created_at'] ?? ''), (string) ($status['edited_at'] ?? ''), $now, $authorId]);
+            social_apply_status(plus_database(), $archive, $remoteId, $status, event: false, now: $now);
         }
         if (count($statuses) < 40) break;
     }
@@ -632,11 +633,7 @@ function social_sync_locked(?int $now = null): int
     if (personal_photo_gallery_job_enabled()) personal_photo_gallery_sync_social_archive($archiveId, true, false);
     social_prune_unreferenced_media($archiveId);
     plus_database()->prepare('UPDATE plus_social_connection SET last_sync_at=?,last_error=\'\',updated_at=? WHERE id=1')->execute([$now, $now]);
-    // Local event sources can wake the CLI directly. Explicit sync requests
-    // and the initial connection still run in either mode.
-    if (getenv('PUREBLOG_SOCIAL_EVENT_MODE') !== '1') {
-        social_schedule_sync($now + 300);
-    }
+    social_schedule_sync($now + 300);
     cache_clear();
     return count($seen);
 }

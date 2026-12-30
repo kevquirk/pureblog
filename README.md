@@ -114,3 +114,14 @@ referenced through Micropub appear in the same editor media list as direct admin
 - HTML in Markdown is supported.
 - Pure Blog Plus preserves the original Pure Blog license and attribution. See
   [LICENSE.md](LICENSE.md).
+
+### Event-driven Social archives
+
+In 3.9.6-plus.7 the CLI worker accepts verified status changes through
+`social_apply_events()`. Configure `PUREBLOG_SOCIAL_EVENT_MODE=1` and register
+`_pureblog_social_reconcile` in the trusted CLI runtime hooks. Manual sync
+asks this handler to enqueue IDs for the same event pipeline. A partial account
+listing cannot establish that an archived reply was deleted. The first event
+batch marks its archive in the Plus data directory. Preserve that directory
+when restoring the database. Without the handler, polling that archive fails
+closed. Independent installations without an event source retain polling.

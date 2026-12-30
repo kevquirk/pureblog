@@ -148,9 +148,13 @@ try {
     $before = $syncCount();
     social_test_assert($before > 0, 'Periodic mode did not queue social sync.');
     putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
-    social_test_assert(social_sync(1300) === 1, 'Updated status synchronization count is wrong.');
+    $requestCount = count($requests);
+    $GLOBALS['_pureblog_social_reconcile'] = static fn(array $connection): int => $connection['account_id'] === 'account-1' ? 7 : 0;
+    social_test_assert(social_sync(1300) === 7 && count($requests) === $requestCount && count(social_statuses()) === 2, 'Event repair must use the owner without destructive polling.');
+    unset($GLOBALS['_pureblog_social_reconcile']);
     putenv('PUREBLOG_SOCIAL_EVENT_MODE');
     social_test_assert($syncCount() === $before, 'Event mode scheduled another poll.');
+    social_test_assert(social_sync(1300) === 1, 'Updated status synchronization count is wrong.');
     $statuses = social_statuses();
     social_test_assert(count($statuses) === 1 && $statuses[0]['content_text'] === 'Edited status', 'Remote updates and deletions were not reconciled.');
     social_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_social_media')->fetchColumn() === 0, 'Unreferenced social media mapping was not evicted.');
@@ -223,6 +227,31 @@ try {
     social_test_assert(social_connected($reconnected), 'Reconnect did not restore an active account.');
     social_test_assert(count(social_statuses()) === 1, 'Reconnect removed the frozen projection.');
     social_test_assert(social_sync(1602) === 1, 'Reconnected account did not resume polling.');
+
+    $eventId = str_repeat('B', 26);
+    $batch = ['account' => 'account-1', 'posts' => [$eventId => [
+        'id' => $eventId, 'account' => ['id' => 'account-1'], 'visibility' => 'public',
+        'url' => 'https://example.social/@rene/' . $eventId, 'content' => 'Own photo reply',
+        'in_reply_to_id' => '102', 'in_reply_to_account_id' => 'account-1',
+        'created_at' => '2026-11-15T12:00:00Z',
+    ]]];
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
+    social_test_assert(social_apply_events($batch)['updated'] === 0, 'Unverified reply was imported.');
+    $batch['approved'] = [$eventId => true];
+    social_test_assert(social_apply_events($batch)['updated'] === 1, 'Verified reply was lost.');
+    social_test_assert(social_apply_events($batch)['updated'] === 0, 'Replay should be idempotent.');
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE');
+    try {
+        social_sync();
+        throw new RuntimeException('Standalone polling replaced the event archive.');
+    } catch (RuntimeException $error) {
+        social_test_assert(str_contains($error->getMessage(), 'event worker'), 'Unexpected event guard failure.');
+    }
+    social_test_assert(count(social_statuses()) === 2, 'Event projection changed without its owner.');
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
+    $batch['posts'][$eventId]['visibility'] = 'private';
+    social_test_assert(social_apply_events($batch)['updated'] === 1 && count(social_statuses()) === 1, 'Private edit was retained.');
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE');
 
     echo "PASS: social OAuth state, one-account connection, polling, media isolation, projection updates, announcement deletion, frozen disconnect and reconnect\n";
 } finally {
