@@ -25,7 +25,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !isset($_POST['admin_act
             $notice = t('admin.settings.social.sync_queued');
         } else {
             social_set_settings(
-                isset($_POST['public_enabled']),
                 (string) ($_POST['announcement_template'] ?? social_configured_announcement_template())
             );
             $notice = t('admin.settings.social.saved');
@@ -55,7 +54,6 @@ require __DIR__ . '/../includes/admin-head.php';
             <form method="post">
                 <?= csrf_field() ?>
                 <input type="hidden" name="social_action" value="save">
-                <label><input type="checkbox" name="public_enabled" value="1"<?= !empty($connection['public_enabled']) ? ' checked' : '' ?>> <?= e(t('admin.settings.social.public_enabled')) ?></label>
                 <label for="announcement-template"><b><?= e(t('admin.settings.social.announcement_template')) ?></b></label>
                 <textarea id="announcement-template" name="announcement_template" rows="5" maxlength="2000" placeholder="<?= e(social_default_announcement_template()) ?>"><?= e(social_configured_announcement_template($connection)) ?></textarea>
                 <p class="tip"><?= e(t('admin.settings.social.announcement_template_tip')) ?></p>
@@ -82,7 +80,6 @@ require __DIR__ . '/../includes/admin-head.php';
         <form method="post">
             <?= csrf_field() ?>
             <input type="hidden" name="social_action" value="save">
-            <label><input type="checkbox" name="public_enabled" value="1"<?= !empty($connection['public_enabled']) ? ' checked' : '' ?>> <?= e(t('admin.settings.social.public_enabled')) ?></label>
             <p class="tip"><?= e(t('admin.settings.social.public_tip')) ?></p>
             <label for="announcement-template"><b><?= e(t('admin.settings.social.announcement_template')) ?></b></label>
             <textarea id="announcement-template" name="announcement_template" rows="5" maxlength="2000" placeholder="<?= e(social_default_announcement_template()) ?>"><?= e(social_configured_announcement_template($connection)) ?></textarea>

@@ -2,6 +2,16 @@
 
 declare(strict_types=1);
 
+function social_statuses(): array {
+    $db=plus_database();
+    $rows=[];
+    foreach ($db->query('SELECT * FROM plus_social_statuses')->fetchAll() as $ref) {
+        if ($row=social_expand($db,$ref)) $rows[]=$row;
+    }
+    usort($rows,static fn($a,$b)=>$b['published_at']<=>$a['published_at']);
+    return $rows;
+}
+
 function social_test_assert(bool $condition, string $message): void
 {
     if (!$condition) throw new RuntimeException($message);
@@ -167,7 +177,7 @@ try {
     social_test_assert(count($requests) === $announcementRequestCount + 1 && ($requests[array_key_last($requests)][2]['idempotency_key'] ?? '') !== '', 'Announcement creation was not idempotent at the API boundary.');
     social_publish_announcement('new-post', 'New post', $announcement, null, 1301);
     social_test_assert(count($requests) === $announcementRequestCount + 1, 'Unchanged announcement was sent twice.');
-    social_set_settings(true, "New on the blog: {title}\n{url}\nComments welcome.", 1302);
+    social_set_settings("New on the blog: {title}\n{url}\nComments welcome.", 1302);
     social_test_assert(social_announcement_template() === "New on the blog: {title}\n{url}\nComments welcome.", 'Announcement template setting was not persisted.');
     social_publish_announcement('new-post', 'Renamed post', $announcement, null, 1303);
     social_test_assert(
@@ -176,7 +186,7 @@ try {
         && ($requests[array_key_last($requests)][2]['form']['status'] ?? '') === "New on the blog: Renamed post\nhttp://localhost/new-post\nComments welcome.",
         'Changed announcement template was not rendered and updated in place.'
     );
-    social_set_settings(true, '', 1304);
+    social_set_settings('', 1304);
     social_test_assert(social_configured_announcement_template() === '', 'Empty announcement template was duplicated into persisted settings.');
     social_test_assert(social_announcement_template() === social_default_announcement_template(), 'Empty announcement template did not inherit the default.');
     foreach ([['Only {title}', 'must contain'], ['{title} {unknown} {url}', 'unknown placeholder']] as [$invalidTemplate, $expectedError]) {
@@ -187,7 +197,7 @@ try {
             social_test_assert(str_contains($error->getMessage(), $expectedError), 'Unexpected announcement template validation error.');
         }
     }
-    social_set_settings(true, 'Frisch im #Blog: {title} {url}', 1305);
+    social_set_settings('Frisch im #Blog: {title} {url}', 1305);
     social_publish_announcement('note-post', 'Old helper title', null, null, 1306);
     $noteAnnouncement = social_announcement_record('note-post');
     $noteRequestCount = count($requests);
@@ -213,7 +223,7 @@ try {
     $put=$db->prepare('INSERT OR REPLACE INTO posts VALUES(?,?)');
     $put->execute([$first,json_encode($body)]);
     social_test_assert($send([$first=>$edit])['updated']===1 && !$send([$first=>$edit])['updated'],'Shared replay failed');
-    social_test_assert($db->query('SELECT content_text FROM plus_social_statuses')->fetchColumn()==='' &&
+    social_test_assert($db->query('SELECT snapshot FROM plus_social_statuses')->fetchColumn()==='' &&
         social_statuses()[0]['content_text']==='Edited status','Failed to read canonical body');
     $body['content']='<p>Current</p>';
     $put->execute([$first,json_encode($body)]);

@@ -46,6 +46,7 @@ function social_apply_status(
             elseif ($next['visibility']!=='unlisted' || $reply) throw new RuntimeException('Missing shared post');
         }
     }
+    if ($next && !isset($next['snapshot'])) $next=social_reference($next);
     if (!$next && !$old) return [0,0,false];
     if ($next && $old && !array_diff_assoc($next,$old)) return [0,0,false];
     $hasImage=static fn($s)=>$s && in_array('image',array_column(json_decode($s['media_json'],true,512,JSON_THROW_ON_ERROR),'type'),true);
@@ -58,15 +59,8 @@ function social_apply_status(
         if (!$row('SELECT 1 FROM plus_social_archives WHERE id=? AND account_id=? AND frozen_at IS NULL',[$aid,$owner])) {
             throw new RuntimeException('Inactive social archive');
         }
-        if ($next) {
-            $db->prepare('INSERT INTO plus_social_statuses
-                (archive_id,remote_id,uri,url,content_text,spoiler_text,visibility,media_json,published_at,edited_at,author_id,native_hash,updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(archive_id,remote_id) DO UPDATE SET
-                uri=excluded.uri,url=excluded.url,content_text=excluded.content_text,spoiler_text=excluded.spoiler_text,
-                visibility=excluded.visibility,media_json=excluded.media_json,published_at=excluded.published_at,
-                edited_at=excluded.edited_at,author_id=excluded.author_id,native_hash=excluded.native_hash,updated_at=excluded.updated_at')
-                ->execute([...array_values($next),time()]);
-        } else $db->prepare('DELETE FROM plus_social_statuses WHERE archive_id=? AND remote_id=?')->execute($args);
+        if ($next) social_write_reference($db,$next,time());
+        else $db->prepare('DELETE FROM plus_social_statuses WHERE archive_id=? AND remote_id=?')->execute($args);
         if ($gallery) {
             $del=$db->prepare("DELETE FROM plus_photo_gallery_occurrences WHERE source_type='social' AND source_id=? RETURNING asset_key");
             $del->execute(["$aid:$id"]);

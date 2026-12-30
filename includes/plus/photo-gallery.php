@@ -574,15 +574,17 @@ function personal_photo_gallery_sync_social_archive(
     $archiveQuery->execute([$archiveId]);
     $archive = $archiveQuery->fetch();
     if (!is_array($archive) || trim((string) ($archive['account_id'] ?? '')) === '') return 0;
-    $statuses = $database->prepare(
-        "SELECT * FROM plus_social_statuses WHERE archive_id=? AND author_id=? AND visibility IN ('public','unlisted') "
-        . 'ORDER BY published_at,remote_id'
-    );
-    $statuses->execute([$archiveId, (string) $archive['account_id']]);
+    $statuses=$database->prepare("SELECT * FROM plus_social_statuses WHERE archive_id=? AND media_json<>'[]'");
+    $statuses->execute([$archiveId]);
+    $rows=[];
+    foreach ($statuses->fetchAll() as $row) {
+        $full=social_expand($database,$row);
+        if (!$full) throw new RuntimeException('Pending gallery projection');
+        $rows[]=$full;
+    }
+    usort($rows,static fn($a,$b)=>[$a['published_at'],$a['remote_id']]<=>[$b['published_at'],$b['remote_id']]);
     $prepared = [];
-    foreach ($statuses->fetchAll() ?: [] as $status) {
-        $status=social_expand($database,$status);
-        if (!$status) throw new RuntimeException('Pending gallery projection');
+    foreach ($rows as $status) {
         foreach (personal_photo_gallery_prepare_social_candidates($status, $archive) as $assetKey => $candidate) {
             $prepared[(string) $candidate['source_id'] . ':' . $assetKey] = $candidate;
         }
@@ -1047,7 +1049,7 @@ function personal_photo_gallery_source_url(array $item): string
         $url = trim((string) ($item['source_url'] ?? ''));
         $parts = parse_url($url);
         if (is_array($parts) && in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)) return $url;
-        return base_path() . '/social.php';
+        return base_path() . '/';
     }
     return base_path() . '/' . rawurlencode((string) ($item['source_id'] ?? ''));
 }

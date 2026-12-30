@@ -48,3 +48,12 @@ php tests/plus-micropub.php
 The isolated connector contract covers OAuth state and token handling, one-account ownership,
 event repair, local media isolation, edits and deletions, idempotent announcements, and the frozen
 disconnect behavior.
+
+## Storage since Plus .11
+
+The native job calls the CMS handler in-process. The blog owns public rendering.
+Shared entries in plus_social_statuses refer to posts by ID, retain CMS asset
+URLs and carry a digest covering the relevant revision. An independent snapshot
+is required for disconnected accounts and unlisted roots. Migration 0019
+checks every shared digest and round-trips every row in the migration transaction.
+Restore the complete Plus database with the matching CMS version.
