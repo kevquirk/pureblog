@@ -471,23 +471,14 @@ function social_retry_revocation(int $id): void
     plus_database()->prepare('DELETE FROM plus_social_revocations WHERE id=?')->execute([$id]);
 }
 
-function social_set_public_enabled(bool $enabled, ?int $now = null): void
-{
-    social_set_settings($enabled, social_configured_announcement_template(), $now);
-}
-
-function social_set_settings(bool $publicEnabled, string $announcementTemplate, ?int $now = null): void
+function social_set_settings(string $announcementTemplate, ?int $now = null): void
 {
     $now ??= time();
     $announcementTemplate = social_validate_announcement_template($announcementTemplate);
-    $connection = social_connection();
-    $publicVisibilityChanged = !empty($connection['public_enabled']) !== $publicEnabled;
     plus_database()->prepare(
-        'INSERT INTO plus_social_connection (id,public_enabled,announcement_template,updated_at) VALUES (1,?,?,?) '
-        . 'ON CONFLICT(id) DO UPDATE SET public_enabled=excluded.public_enabled,'
-        . 'announcement_template=excluded.announcement_template,updated_at=excluded.updated_at'
-    )->execute([$publicEnabled ? 1 : 0, $announcementTemplate, $now]);
-    if ($publicVisibilityChanged) cache_clear();
+        'INSERT INTO plus_social_connection (id,announcement_template,updated_at) VALUES (1,?,?) '
+        . 'ON CONFLICT(id) DO UPDATE SET announcement_template=excluded.announcement_template,updated_at=excluded.updated_at'
+    )->execute([$announcementTemplate, $now]);
 }
 
 function social_syndication_targets(): array
@@ -590,21 +581,6 @@ function social_prune_unreferenced_media(int $archiveId): void
             error_log('Unable to evict social media: ' . $error->getMessage());
         }
     }
-}
-
-function social_statuses(int $limit = 100, int $offset = 0): array
-{
-    if (!is_file(plus_database_path())) return [];
-    $query = plus_database()->prepare('SELECT * FROM plus_social_statuses ORDER BY published_at DESC,remote_id DESC LIMIT ? OFFSET ?');
-    $query->bindValue(1, max(1, min(200, $limit)), PDO::PARAM_INT);
-    $query->bindValue(2, max(0, $offset), PDO::PARAM_INT);
-    $query->execute();
-    $rows=[];
-    foreach ($query->fetchAll() as $row) {
-        $full=social_expand(plus_database(),$row);
-        if ($full) $rows[]=$full;
-    }
-    return $rows;
 }
 
 function social_media_is_referenced(string $url): bool

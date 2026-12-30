@@ -370,21 +370,20 @@ try {
     $socialKey = hash('sha256', 'asset-social-only');
     $socialUrl = 'https://media.example.test/social-only.jpg';
     $mediaInsert->execute([$socialId, 'local-media', $socialUrl, 'image/jpeg', 'social-only.jpg', 1200, 800, '{}', '{}', '/private/social-only.jpg', time(), 1, 1, $socialKey]);
-    $statusInsert = $database->prepare(
-        'INSERT INTO plus_social_statuses '
-        . '(archive_id,remote_id,uri,url,content_text,spoiler_text,visibility,media_json,published_at,edited_at,updated_at,author_id) '
-        . 'VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'
-    );
+    $statusInsert = static function(array $values) use ($database): void {
+        $row=array_combine(explode(',', 'archive_id,remote_id,uri,url,content_text,spoiler_text,visibility,media_json,published_at,edited_at,updated_at,author_id'),$values);
+        social_write_reference($database,social_reference($row+['native_hash'=>'']),$row['updated_at']);
+    };
     $socialMedia = static fn(string $url, string $alt): string => json_encode([
         ['type' => 'image', 'url' => $url, 'alt' => $alt],
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-    $statusInsert->execute([$socialArchiveId, 'social-own', '', 'https://social.example/@own/social-own', 'Own social photo', '', 'public',
+    $statusInsert([$socialArchiveId, 'social-own', '', 'https://social.example/@own/social-own', 'Own social photo', '', 'public',
         $socialMedia($socialUrl, 'Own mountain photo'), '2026-12-03T10:00:00Z', '', time(), 'account-own']);
-    $statusInsert->execute([$socialArchiveId, 'social-duplicate', '', 'https://social.example/@own/social-duplicate', 'Own duplicate photo', '', 'unlisted',
+    $statusInsert([$socialArchiveId, 'social-duplicate', '', 'https://social.example/@own/social-duplicate', 'Own duplicate photo', '', 'unlisted',
         $socialMedia('https://media.example.test/camera.jpg', 'Same lake photo'), '2026-12-02T10:00:00Z', '', time(), 'account-own']);
-    $statusInsert->execute([$socialArchiveId, 'social-foreign', '', 'https://social.example/@other/social-foreign', 'Foreign photo', '', 'public',
+    $statusInsert([$socialArchiveId, 'social-foreign', '', 'https://social.example/@other/social-foreign', 'Foreign photo', '', 'public',
         $socialMedia($socialUrl, 'Foreign'), '2026-12-04T10:00:00Z', '', time(), 'account-foreign']);
-    $statusInsert->execute([$socialArchiveId, 'social-private', '', 'https://social.example/@own/social-private', 'Private photo', '', 'private',
+    $statusInsert([$socialArchiveId, 'social-private', '', 'https://social.example/@own/social-private', 'Private photo', '', 'private',
         $socialMedia($socialUrl, 'Private'), '2026-12-05T10:00:00Z', '', time(), 'account-own']);
     photo_gallery_assert(personal_photo_gallery_sync_social_archive($socialArchiveId, false, false) === 2,
         'The gallery did not project exactly the connected author\'s public Social image attachments.');
