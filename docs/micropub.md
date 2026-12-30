@@ -27,6 +27,26 @@ and `offset` parameters. It includes published, scheduled, and draft posts becau
 authenticated list is an editing surface, not a public feed. Category queries include
 categories used by any of those posts and accept `filter`, `limit`, and `offset`.
 
+### Editing an existing page by URL
+
+Pages are disabled by default. A site's `on_micropub_page_allowed(bool $default, array $page)`
+filter must explicitly return `true` for the published page and its edited version.
+The token needs `update` for both reading and saving. Use `q=source&url=…` with
+the page's own URL under the site base. The response is an `h-entry` with
+`url`, `name`, plain Markdown `content` and `post-status`. The post list stays post-only.
+
+Send JSON to the Micropub endpoint to replace either or both fields.
+
+```json
+{"action":"update","url":"https://example.org/about/","replace":{"name":["About"],"content":["## Hello"]}}
+```
+
+A successful update returns 204. The writer preserves the route and existing metadata.
+An unchanged `post-status` of `published` is accepted. Ambiguous URLs, drafts,
+HTML objects, leading Markdown indentation that the writer would strip, empty values,
+and changes to other properties are rejected. Pages cannot be created or deleted here.
+The normal page save hooks run, including page Webmention handling.
+
 Posts remain ordinary files in `content/posts`. Native title, content, date, status, tags,
 and description fields use the existing Pure Blog representation. Supported Micropub
 relationships and media properties use reserved `micropub_*` front-matter keys so the

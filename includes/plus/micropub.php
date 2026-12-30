@@ -539,37 +539,123 @@ function micropub_create(array $properties, array $commands = []): array
     return $post;
 }
 
-function micropub_post_from_url(string $url): array
+/** @return array{string,array} Keep document kind outside user-controlled front matter. */
+function micropub_target(string $url): array
 {
     $parts = parse_url($url);
-    $base = parse_url(indieauth_base_url());
-    if (!is_array($parts) || !is_array($base)
-        || indieauth_url_origin($url) !== indieauth_url_origin(indieauth_base_url())
-        || isset($parts['query']) || isset($parts['fragment'])) {
-        throw new MicropubProtocolException('invalid_request', 'The post URL does not belong to this site.');
+    $base = indieauth_base_url();
+    $prefix = (string) parse_url($base, PHP_URL_PATH) . '/';
+    $path = (string) ($parts['path'] ?? '');
+    if (!is_array($parts) || indieauth_url_origin($url) !== indieauth_url_origin($base)
+        || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
+        || !str_starts_with($path, $prefix)) {
+        throw new MicropubProtocolException('invalid_request', 'The URL does not belong to this site.');
     }
-    $basePath = rtrim((string) ($base['path'] ?? ''), '/');
-    $path = rawurldecode((string) ($parts['path'] ?? ''));
-    if ($basePath !== '' && str_starts_with($path, $basePath . '/')) {
-        $path = substr($path, strlen($basePath));
+    $segment = substr($path, strlen($prefix));
+    if (str_ends_with($segment, '/')) $segment = substr($segment, 0, -1);
+    $slug = rawurldecode($segment);
+    if ($slug === '' || rawurlencode($slug) !== $segment || strpbrk($slug, "/\\") !== false
+        || preg_match('/[\x00-\x1f\x7f]/', $slug)) {
+        throw new MicropubProtocolException('invalid_request', 'Invalid content URL.');
     }
-    $slug = trim($path, '/');
-    if ($slug === '' || str_contains($slug, '/')) {
-        throw new MicropubProtocolException('invalid_request', 'The post URL is invalid.');
+
+    if (!pureblog_content_index_unique_slug($slug)) {
+        throw new MicropubProtocolException('invalid_request', 'Expected a unique content URL.');
     }
     $post = get_post_by_slug($slug, true);
-    if ($post === null) {
-        throw new MicropubProtocolException('invalid_request', 'The requested post was not found.');
+    $page = get_page_by_slug($slug, true);
+    if ($post !== null && $page === null) return ['post', $post];
+    // Page routes, private documents and generated templates belong to the site.
+    if ($post === null && $page !== null && $page['status'] === 'published'
+        && $slug === slugify($slug) && $page['path'] === PUREBLOG_PAGES_PATH . '/' . $slug . '.md'
+        && apply_filter('on_micropub_page_allowed', false, $page) === true) {
+        // The normal parser trims leading whitespace. Never offer an edit that
+        // would silently drop a first-line Markdown indent or stale file data.
+        $raw = file_get_contents($page['path']);
+        $parts = explode("\n---\n", str_replace("\r\n", "\n", (string) $raw), 2);
+        if (isset($parts[1]) && in_array($parts[1], [$page['content'], "\n" . $page['content']], true)
+            && pureblog_content_index_record('page', $page['path'])['content_signature'] === $page['content_signature']) {
+            return ['page', $page];
+        }
     }
+    throw new MicropubProtocolException('invalid_request', 'No unique editable document at this URL.');
+}
+
+function micropub_post_from_url(string $url): array
+{
+    [$kind, $post] = micropub_target($url);
+    if ($kind !== 'post') throw new MicropubProtocolException('invalid_request', 'Expected a post URL.');
     return $post;
+}
+
+function micropub_markdown_source(string $content): string
+{
+    return str_ends_with($content, "\n") ? substr($content, 0, -1) : $content;
+}
+
+function micropub_target_source(string $url, array $requested): array
+{
+    [$kind, $item] = micropub_target($url);
+    if ($kind === 'post') return micropub_source($item, $requested);
+    $properties = [
+        'url' => [indieauth_base_url() . '/' . rawurlencode($item['slug']) . '/'],
+        'name' => [$item['title']],
+        'content' => [micropub_markdown_source($item['content'])],
+        'post-status' => ['published'],
+    ];
+    return micropub_source_response($properties, $requested);
+}
+
+function micropub_update_target(array $input): void
+{
+    $url = $input['url'] ?? null;
+    if (!is_string($url)) throw new MicropubProtocolException('invalid_request', 'Expected a URL.');
+    pureblog_with_content_mutation_lock(static function () use ($url, $input): void {
+        [$kind, $item] = micropub_target($url);
+        if ($kind === 'post') {
+            micropub_apply_update($item, $input);
+            return;
+        }
+        micropub_update_page($item, $input);
+    });
+}
+
+function micropub_update_page(array $page, array $input): void
+{
+    $replace = $input['replace'] ?? null;
+    if (array_diff(array_keys($input), ['action', 'url', 'replace', 'add', 'delete', 'access_token'])
+        || !is_array($replace) || array_diff(array_keys($replace), ['name', 'content', 'post-status'])
+        || (!array_key_exists('name', $replace) && !array_key_exists('content', $replace))
+        || (array_key_exists('post-status', $replace) && $replace['post-status'] !== ['published'])
+        || (array_key_exists('add', $input) && $input['add'] !== [])
+        || (array_key_exists('delete', $input) && $input['delete'] !== [])) {
+        throw new MicropubProtocolException('invalid_request', 'Pages support replacing name and Markdown content only.');
+    }
+    // Drop exactly the writer-owned line ending, including for title-only edits.
+    $page['content'] = micropub_markdown_source($page['content']);
+    foreach (['name' => 'title', 'content' => 'content'] as $name => $field) {
+        if (!array_key_exists($name, $replace)) continue;
+        $values = $replace[$name];
+        if (!is_array($values) || count($values) !== 1 || !is_string($values[0] ?? null)
+            || trim($values[0]) === '' || str_contains($values[0], "\0")
+            || ($name === 'content' && ltrim($values[0]) !== $values[0])
+            || ($name === 'name' && (strpbrk($values[0], "\r\n") !== false || trim($values[0]) === '|'))) {
+            throw new MicropubProtocolException('invalid_request', 'Expected a single non-empty text value.');
+        }
+        $page[$field] = $values[0];
+    }
+    $slug = $page['slug'];
+    if (slug_in_use($slug, 'page', $slug) || apply_filter('on_micropub_page_allowed', false, $page) !== true) {
+        throw new MicropubProtocolException('invalid_request', 'The page cannot retain its route.');
+    }
+    if (!save_page($page, $slug, 'published', $error, preserveMetadata: true)) {
+        throw new MicropubProtocolException('invalid_request', 'The page could not be updated.');
+    }
 }
 
 function micropub_post_to_properties(array $post): array
 {
-    $content = (string) ($post['content'] ?? '');
-    if (str_ends_with($content, "\n")) {
-        $content = substr($content, 0, -1);
-    }
+    $content = micropub_markdown_source((string) ($post['content'] ?? ''));
     $properties = [
         'url' => [micropub_post_url($post)],
         'content' => ($post['micropub_content_format'] ?? '') === 'html'
@@ -612,7 +698,11 @@ function micropub_source_list(int $limit = 30, int $offset = 0, ?array $posts = 
 
 function micropub_source(array $post, array $requested = []): array
 {
-    $properties = micropub_post_to_properties($post);
+    return micropub_source_response(micropub_post_to_properties($post), $requested);
+}
+
+function micropub_source_response(array $properties, array $requested): array
+{
     if ($requested !== []) {
         $properties = array_intersect_key($properties, array_fill_keys($requested, true));
         return ['properties' => $properties];

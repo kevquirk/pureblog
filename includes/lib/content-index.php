@@ -313,6 +313,15 @@ function pureblog_content_index_by_slug(string $kind, string $slug, bool $includ
     });
 }
 
+function pureblog_content_index_unique_slug(string $slug): bool
+{
+    return pureblog_content_index_read(static function (PDO $database) use ($slug): bool {
+        $query = $database->prepare('SELECT count(*) FROM content_index_entries WHERE slug=?');
+        $query->execute([$slug]);
+        return (int) $query->fetchColumn() === 1;
+    });
+}
+
 function pureblog_content_index_published_slug_exists(string $slug): bool
 {
     if ($slug === '') return false;
