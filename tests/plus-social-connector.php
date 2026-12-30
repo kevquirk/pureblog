@@ -206,8 +206,26 @@ try {
     social_run_announcement('post', 'delete', 1301, social_active_archive_id());
     social_test_assert(social_announcement_record('post') === null, 'Deleted announcement mapping remains.');
 
+    $db=plus_database();
+    $db->exec('CREATE TABLE archive(singleton INTEGER,archive_id INTEGER,metadata TEXT); CREATE TABLE posts(id TEXT PRIMARY KEY,body TEXT)');
+    $db->prepare('INSERT INTO archive VALUES(1,?,?)')->execute([social_active_archive_id(),json_encode(['account'=>['id'=>'account-1']])]);
+    $body=['media'=>[]]+$edit;
+    $put=$db->prepare('INSERT OR REPLACE INTO posts VALUES(?,?)');
+    $put->execute([$first,json_encode($body)]);
+    social_test_assert($send([$first=>$edit])['updated']===1 && !$send([$first=>$edit])['updated'],'Shared replay failed');
+    social_test_assert($db->query('SELECT content_text FROM plus_social_statuses')->fetchColumn()==='' &&
+        social_statuses()[0]['content_text']==='Edited status','Failed to read canonical body');
+    $body['content']='<p>Current</p>';
+    $put->execute([$first,json_encode($body)]);
+    social_test_assert(social_statuses()===[],'Stale revision mixed with new content');
+    social_test_assert($send([$first=>$body])['updated']===1,'Missing edit');
+    $db->exec('DELETE FROM posts');
+    social_test_assert(social_statuses()===[],'Withdrawn post leaked');
+    $put->execute([$first,json_encode($body)]);
     $revokeFails = true;
     social_disconnect(1400);
+    $db->exec('DROP TABLE posts; DROP TABLE archive');
+    social_test_assert(social_statuses()[0]['content_text']==='Current','Frozen snapshot depends on live data');
     $requestCount = count($requests);
     social_test_assert(!social_connected(), 'Disconnect retained active credentials.');
     social_test_assert(count(social_statuses()) === 1, 'Disconnect removed the frozen projection.');

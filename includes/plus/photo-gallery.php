@@ -581,6 +581,8 @@ function personal_photo_gallery_sync_social_archive(
     $statuses->execute([$archiveId, (string) $archive['account_id']]);
     $prepared = [];
     foreach ($statuses->fetchAll() ?: [] as $status) {
+        $status=social_expand($database,$status);
+        if (!$status) throw new RuntimeException('Pending gallery projection');
         foreach (personal_photo_gallery_prepare_social_candidates($status, $archive) as $assetKey => $candidate) {
             $prepared[(string) $candidate['source_id'] . ':' . $assetKey] = $candidate;
         }
