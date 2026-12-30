@@ -42,7 +42,13 @@ function cache_clear(): void
 
 function load_config(bool $reload = false): array
 {
-    return ['timezone' => 'Europe/Berlin', 'date_format' => 'F j, Y'];
+    return ['base_url' => 'https://example.test/blog', 'timezone' => 'Europe/Berlin', 'date_format' => 'F j, Y'];
+}
+
+function indieauth_base_url(): string { return get_base_url(); }
+function apply_filter(string $name, mixed $value, mixed ...$args): mixed
+{
+    return $name === 'on_micropub_page_allowed' && $args[0]['slug'] === 'writer-page';
 }
 
 function _lang_translate_date(string $value): string
@@ -187,6 +193,66 @@ try {
     test_assert($GLOBALS['_pureblog_test_cache_clears'] === $cacheBefore + 1 && $GLOBALS['_pureblog_test_search_builds'] === $searchBefore + 1, 'Page feature-image save did not refresh derived state exactly once.');
     test_assert(array_slice($GLOBALS['_pureblog_test_hooks'], $hooksBefore) === ['on_page_updated'], 'Page update hook did not run exactly once.');
     test_assert(array_slice($GLOBALS['_pureblog_test_side_effects'], $sideEffectsBefore) === ['webmention:page'], 'Page side effects did not use the canonical save lifecycle exactly once.');
+    require dirname(__DIR__) . '/includes/plus/indieauth-client.php';
+    require dirname(__DIR__) . '/includes/plus/capabilities.php';
+    require dirname(__DIR__) . '/includes/plus/micropub.php';
+    $url = 'https://example.test/blog/writer-page/';
+    $legacy = "categories:\n  - Old\ntags: [New]";
+    file_put_contents($pagePath, str_replace("slug: writer-page", "slug: writer-page\n" . $legacy, file_get_contents($pagePath)));
+    pureblog_content_index_upsert('page', $pagePath);
+    $source = micropub_target_source($url, []);
+    test_assert($source['properties']['content'] === [substr($savedPage['content'], 0, -1)], 'Page Markdown was lost.');
+    test_assert(micropub_target_source(rtrim($url, '/'), ['name']) === [
+        'properties' => ['name' => ['Writer page']],
+    ], 'Page property selection failed.');
+    $hooksBefore = count($GLOBALS['_pureblog_test_hooks']);
+    $sideEffectsBefore = count($GLOBALS['_pureblog_test_side_effects']);
+    $request = ['action'=>'update', 'url'=>$url];
+    micropub_update_target($request + ['replace'=>['name'=>['Über mich']]]);
+    test_assert(parse_post_file($pagePath)['content'] === $savedPage['content'], 'Title edit changed stored whitespace.');
+    test_assert(micropub_target_source($url, [])['properties']['content'] === $source['properties']['content'], 'Title edit changed Markdown.');
+    micropub_update_target($request + ['replace'=>['content'=>['**Text**'] ]]);
+    $saved = get_page_by_slug('writer-page');
+    test_assert($saved['title'] === 'Über mich' && $saved['content'] === "**Text**\n", 'Page update failed.');
+    test_assert($saved['custom_banner'] === 'Keep me' && !$saved['include_in_nav'] && $saved['description'] === 'Preserved page', 'Page metadata changed.');
+    test_assert(array_slice($GLOBALS['_pureblog_test_hooks'], $hooksBefore) === ['on_page_updated','on_page_updated'], 'Wrong save hooks.');
+    test_assert(array_slice($GLOBALS['_pureblog_test_side_effects'], $sideEffectsBefore) === ['webmention:page','webmention:page'], 'Unexpected post side effect.');
+    $unchanged = file_get_contents($pagePath);
+    test_assert(str_contains($unchanged, $legacy), 'Legacy category metadata changed.');
+    foreach ([
+        fn() => micropub_post_from_url($url),
+        fn() => micropub_target_source('https://example.test/writer-page/', []),
+        fn() => micropub_target_source($url . '?draft', []),
+        fn() => micropub_target_source('https://elsewhere.test/blog/writer-page/', []),
+        fn() => micropub_update_target($request + ['replace'=>['name'=>['Changed'],'category'=>['New']]]),
+        fn() => micropub_update_target($request + ['replace'=>['content'=>[['html'=>'<p>Text</p>']]]]),
+        fn() => micropub_update_target($request + ['replace'=>['name'=>['Changed']], 'delete'=>['content']]),
+    ] as $invalid) {
+        try {
+            $invalid();
+            throw new RuntimeException('Invalid page operation succeeded.');
+        } catch (MicropubProtocolException $error) {
+            test_assert($error->micropubError === 'invalid_request', 'Unexpected protocol error.');
+        }
+    }
+    test_assert(file_get_contents($pagePath) === $unchanged, 'Rejected operation changed the page.');
+    file_put_contents($pagePath, $unchanged . 'external change');
+    try {
+        micropub_update_target($request + ['replace'=>['name'=>['Stale']]]);
+        throw new RuntimeException('Stale index accepted.');
+    } catch (MicropubProtocolException $error) {
+        test_assert(str_ends_with(file_get_contents($pagePath), 'external change'), 'External change overwritten.');
+    }
+    file_put_contents($pagePath, $unchanged);
+    $duplicate = PUREBLOG_PAGES_PATH . '/duplicate.md';
+    file_put_contents($duplicate, $unchanged);
+    pureblog_content_index_upsert('page', $duplicate);
+    try {
+        micropub_update_target($request + ['replace'=>['name'=>['Ambiguous']]]);
+        throw new RuntimeException('Ambiguous URL accepted.');
+    } catch (MicropubProtocolException $error) {
+        test_assert(file_get_contents($pagePath) === $unchanged, 'Ambiguous update changed page.');
+    }
     test_assert(!save_content_feature_image('post', 'missing', '/missing.jpg', $saveError) && $saveError === 'Post not found.', 'Missing content was not rejected by the feature-image writer.');
     test_assert(!function_exists('update_front_matter_field'), 'The superseded direct front-matter writer is still available.');
     test_assert(!function_exists('maybe_publish_scheduled_posts'), 'The request-driven scheduler is still available.');

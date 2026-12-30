@@ -64,7 +64,7 @@ $postMeta = file_get_contents(dirname(__DIR__) . '/includes/post-meta.php');
 upstream_396_assert(is_string($postMeta) && !str_contains($postMeta, 'PureComments') && !str_contains($postMeta, 'purecomments'), 'The PureComments embed was included.');
 
 $version = trim((string) file_get_contents(dirname(__DIR__) . '/VERSION'));
-upstream_396_assert($version === '3.9.6-plus.7', 'The Plus source identity does not name the integrated upstream baseline.');
+upstream_396_assert($version === '3.9.6-plus.8', 'The Plus source identity does not name the integrated upstream baseline.');
 
 $indexSource = (string) file_get_contents(dirname(__DIR__) . '/index.php');
 upstream_396_assert(str_contains($indexSource, 'cache_page_request_key($requestPathWithSlash, $_GET)'), 'Public page cache keys are not canonicalized by the bounded query contract.');

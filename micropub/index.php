@@ -26,10 +26,9 @@ try {
                 [$limit, $offset] = micropub_query_window($_GET['limit'] ?? null, $_GET['offset'] ?? null);
                 micropub_send_json(micropub_source_list($limit, $offset));
             }
-            $post = micropub_post_from_url($url);
             $requested = $_GET['properties'] ?? [];
             $requested = is_array($requested) ? array_values(array_filter($requested, 'is_string')) : [(string) $requested];
-            micropub_send_json(micropub_source($post, $requested));
+            micropub_send_json(micropub_target_source($url, $requested));
         }
         if ($query === 'category') {
             micropub_require_any_scope(['create', 'update']);
@@ -63,8 +62,7 @@ try {
             throw new MicropubProtocolException('invalid_request', 'Update requests must use JSON.');
         }
         micropub_require_token('update');
-        $post = micropub_post_from_url((string) ($input['url'] ?? ''));
-        micropub_apply_update($post, $input);
+        micropub_update_target($input);
         http_response_code(204);
         exit;
     }

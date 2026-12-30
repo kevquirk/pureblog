@@ -1042,11 +1042,11 @@ function get_page_by_slug(string $slug, bool $includeDrafts = false): ?array
     return pureblog_content_index_by_slug('page', $slug, $includeDrafts);
 }
 
-function save_page(array &$page, ?string $originalSlug = null, ?string $originalStatus = null, ?string &$error = null): bool
+function save_page(array &$page, ?string $originalSlug = null, ?string $originalStatus = null, ?string &$error = null, bool $preserveMetadata = false): bool
 {
     $saved = pureblog_with_content_mutation_lock(
-        static function () use (&$page, $originalSlug, $originalStatus, &$error): bool {
-            return save_page_locked($page, $originalSlug, $originalStatus, $error);
+        static function () use (&$page, $originalSlug, $originalStatus, &$error, $preserveMetadata): bool {
+            return save_page_locked($page, $originalSlug, $originalStatus, $error, $preserveMetadata);
         }
     );
     if (!$saved) return false;
@@ -1067,7 +1067,26 @@ function save_page(array &$page, ?string $originalSlug = null, ?string $original
     return true;
 }
 
-function save_page_locked(array &$page, ?string $originalSlug = null, ?string $originalStatus = null, ?string &$error = null): bool
+// Keep legacy fields (including categories) and their formatting on text-only edits.
+function page_preserved_header(string $path, string $title): ?string
+{
+    $raw = file_get_contents($path);
+    if ($raw === false) return null;
+    $parts = explode("\n---\n", str_replace("\r\n", "\n", $raw), 2);
+    if (count($parts) !== 2 || !str_starts_with($parts[0], "---\n")) return null;
+    $lines = explode("\n", $parts[0]);
+    $front = _parse_front_matter_lines(array_slice($lines, 1));
+    if (($front['title'] ?? null) === $title) return $parts[0] . "\n---";
+    foreach ($lines as &$line) {
+        if (str_starts_with($line, 'title:')) $line = 'title: ' . $title;
+    }
+    unset($line);
+    $front['title'] = $title;
+    if (_parse_front_matter_lines(array_slice($lines, 1)) !== $front) return null;
+    return implode("\n", $lines) . "\n---";
+}
+
+function save_page_locked(array &$page, ?string $originalSlug = null, ?string $originalStatus = null, ?string &$error = null, bool $preserveMetadata = false): bool
 {
     $error = null;
     $title = trim($page['title'] ?? '');
@@ -1077,7 +1096,7 @@ function save_page_locked(array &$page, ?string $originalSlug = null, ?string $o
     $includeInNav = (bool) ($page['include_in_nav'] ?? true);
     $customFields = is_array($page['custom_fields'] ?? null) ? $page['custom_fields'] : [];
     $content = str_replace("\r", '', $page['content'] ?? '');
-    $content = plus_apply_media_alts_to_markdown($content, $title . "\n" . $description);
+    if (!$preserveMetadata) $content = plus_apply_media_alts_to_markdown($content, $title . "\n" . $description);
     $page['content'] = $content;
 
     $slug = slugify($slug === '' ? $title : $slug);
@@ -1089,6 +1108,10 @@ function save_page_locked(array &$page, ?string $originalSlug = null, ?string $o
             $slug = $baseSlug . '-' . $suffix;
             $suffix++;
         }
+    }
+    if ($preserveMetadata && $slug !== $originalSlug) {
+        $error = 'Cannot change page route during text edit.';
+        return false;
     }
     $page['slug'] = $slug;
 
@@ -1146,9 +1169,13 @@ function save_page_locked(array &$page, ?string $originalSlug = null, ?string $o
         }
     }
 
-    $frontLines = _build_front_matter_lines($frontMatter);
-
-    $body = implode("\n", $frontLines) . "\n\n" . ltrim($content) . "\n";
+    $header = $preserveMetadata ? page_preserved_header($path, $title)
+        : implode("\n", _build_front_matter_lines($frontMatter));
+    if ($header === null) {
+        $error = 'Cannot preserve page metadata.';
+        return false;
+    }
+    $body = $header . "\n\n" . ltrim($content) . "\n";
 
     if (!is_dir(PUREBLOG_PAGES_PATH)) {
         mkdir(PUREBLOG_PAGES_PATH, 0755, true);
