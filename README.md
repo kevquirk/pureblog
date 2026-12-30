@@ -27,7 +27,7 @@ private admin inbox without an external Webmention service. Public comments and 
 remain private moderation data and are not rendered as public comments.
 The [bundled plugin contract](docs/plugins.md) keeps local media as the standalone default
 and lets an owner explicitly select optional storage and alt-text providers.
-The optional [social connector](docs/social-connector.md) connects one Mastodon-compatible
+The optional [social connector](docs/social-connector.md) connects one GTS Light
 account through OAuth, keeps a local read-only microblog projection, and can announce selected
 blog posts without making either product depend on the other.
 
@@ -114,3 +114,13 @@ referenced through Micropub appear in the same editor media list as direct admin
 - HTML in Markdown is supported.
 - Pure Blog Plus preserves the original Pure Blog license and attribution. See
   [LICENSE.md](LICENSE.md).
+
+### Event-driven Social archives
+
+In 3.9.6-plus.7 the CLI worker accepts verified status changes through
+`social_apply_events()`. Configure `PUREBLOG_SOCIAL_EVENT_MODE=1` and register
+`_pureblog_social_reconcile` in the trusted CLI runtime hooks. Manual sync
+asks this handler to enqueue IDs for the same event pipeline. A partial account
+listing cannot establish that an archived reply was deleted. Set
+`PUREBLOG_GTS_LIGHT_ORIGIN` to the same HTTPS origin for the web service
+and the worker. There is no account polling or free server selection.

@@ -87,12 +87,7 @@ try {
     test_assert(plus_has_capability('plus.runtime', 1, 0), 'Runtime capability missing.');
     test_assert(!plus_has_capability('plus.runtime', 2, 0), 'Unknown capability major accepted.');
     plus_validate_job_name('worker-123-host-456', 'worker id');
-    try {
-        plus_require_capability('connector.events', 1, 0);
-        throw new RuntimeException('Unknown capability did not fail closed.');
-    } catch (RuntimeException $error) {
-        test_assert(str_contains($error->getMessage(), 'connector.events'), 'Wrong capability failure.');
-    }
+    test_assert(!plus_has_capability('connector.events', 1, 0), 'Unknown capability accepted.');
 
     mkdir($dataPath, 0777, true);
     $migrationRuns = 0;

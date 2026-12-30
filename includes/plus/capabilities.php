@@ -38,15 +38,3 @@ function plus_has_capability(string $name, int $requiredMajor, int $minimumMinor
         && $version['major'] === $requiredMajor
         && $version['minor'] >= $minimumMinor;
 }
-
-function plus_require_capability(string $name, int $requiredMajor, int $minimumMinor = 0): void
-{
-    if (!plus_has_capability($name, $requiredMajor, $minimumMinor)) {
-        throw new RuntimeException(sprintf(
-            'Required Plus capability is unavailable or incompatible: %s@%d.%d',
-            $name,
-            $requiredMajor,
-            $minimumMinor
-        ));
-    }
-}

@@ -82,9 +82,9 @@ function social_content_saved(array $post, ?string $originalSlug, ?string $origi
     $GLOBALS['_pureblog_test_side_effects'][] = 'social:post';
 }
 
-function plus_emit_plugin_event(string $event, array $args = []): void
+function personal_photo_gallery_notify(string $event, mixed ...$args): void
 {
-    $GLOBALS['_pureblog_test_side_effects'][] = 'plugin:' . $event;
+    $GLOBALS['_pureblog_test_side_effects'][] = $event;
 }
 
 try {
@@ -168,7 +168,7 @@ try {
     test_assert($GLOBALS['_pureblog_test_cache_clears'] === $cacheBefore + 1, 'Post feature-image save did not clear the cache exactly once.');
     test_assert($GLOBALS['_pureblog_test_search_builds'] === $searchBefore + 1 && $GLOBALS['_pureblog_test_tag_builds'] === $tagBefore + 1, 'Post feature-image save did not rebuild derived indexes exactly once.');
     test_assert(array_count_values($GLOBALS['_pureblog_test_hooks'])['on_post_updated'] === 1, 'Post update hook did not run exactly once.');
-    test_assert($GLOBALS['_pureblog_test_side_effects'] === ['webmention:post', 'social:post', 'plugin:post.saved'], 'Post side effects did not use the canonical save lifecycle exactly once.');
+    test_assert($GLOBALS['_pureblog_test_side_effects'] === ['webmention:post', 'social:post', 'personal_photo_gallery_event_post_saved'], 'Post side effects did not use the canonical save lifecycle exactly once.');
 
     $pagePath = PUREBLOG_PAGES_PATH . '/writer-page.md';
     file_put_contents($pagePath, "---\ntitle: Writer page\nslug: writer-page\nstatus: published\ndescription: Preserved page\ninclude_in_nav: false\nfeature_image: /old-page.jpg\ncustom_banner: Keep me\n---\n\nPage body stays intact.\n");

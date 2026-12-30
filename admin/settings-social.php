@@ -14,14 +14,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !isset($_POST['admin_act
     $action = (string) ($_POST['social_action'] ?? 'save');
     try {
         if ($action === 'connect') {
-            header('Location: ' . social_begin_connection((string) ($_POST['instance_url'] ?? '')));
+            header('Location: ' . social_begin_connection());
             exit;
         }
         if ($action === 'disconnect') {
             social_disconnect();
             $notice = t('admin.settings.social.disconnected');
         } elseif ($action === 'sync') {
-            social_schedule_sync(time(), true);
+            social_schedule_sync();
             $notice = t('admin.settings.social.sync_queued');
         } else {
             social_set_settings(
@@ -65,9 +65,12 @@ require __DIR__ . '/../includes/admin-head.php';
         <form method="post">
             <?= csrf_field() ?>
             <input type="hidden" name="social_action" value="connect">
-            <label for="instance-url"><b><?= e(t('admin.settings.social.instance')) ?></b></label>
-            <input id="instance-url" type="url" name="instance_url" value="<?= e((string) ($connection['instance_url'] ?? '')) ?>" placeholder="https://social.example" required>
-            <button type="submit" class="save"><?= e(t('admin.settings.social.connect')) ?></button>
+            <?php if (social_light_origin() !== ''): ?>
+                <p>GTS Light · <?= e(social_light_origin()) ?></p>
+                <button type="submit" class="save"><?= e(t('admin.settings.social.connect')) ?></button>
+            <?php else: ?>
+                <p><?= e(t('admin.settings.social.unconfigured')) ?></p>
+            <?php endif; ?>
         </form>
     <?php else: ?>
         <section class="settings-section">

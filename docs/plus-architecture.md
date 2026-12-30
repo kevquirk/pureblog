@@ -9,8 +9,8 @@ recovery environment, not because unknown installations receive a compatibility 
 It can optionally connect to one personal social account without turning either component
 into a runtime dependency of the other.
 
-When connected to GoToSocial Plus, Pure Blog Plus owns the customizable combined website.
-GoToSocial Plus retains its own public profile and remains the sole owner of ActivityPub,
+When connected to GTS Light, Pure Blog Plus owns the customizable combined website.
+GTS Light directs anonymous profile requests to the blog and remains the sole owner of ActivityPub,
 statuses, replies, follows, and federation.
 
 ## Canonical ownership
@@ -19,19 +19,19 @@ statuses, replies, follows, and federation.
 | --- | --- |
 | Articles, pages, blog media, themes, search, and feeds | Pure Blog Plus |
 | Micropub, IndieAuth, and Webmentions | Pure Blog Plus |
-| ActivityPub identities, statuses, replies, follows, and federation | GoToSocial Plus |
+| ActivityPub identities, statuses, replies, follows, and federation | GTS Light |
 | Combined public website and presentation | Pure Blog Plus |
-| Connected social account and its canonical status identifiers | GoToSocial Plus |
+| Connected social account and its canonical status identifiers | GTS Light |
 | Read-only social projection used by the combined website | Pure Blog Plus |
 
 There is one author identity per Pure Blog Plus installation and at most one connected
-social account. Neither component reads the other's database or filesystem.
+social account. Each component has its own private database and storage.
 
 ## Connector contract
 
-The optional connector uses versioned HTTPS APIs and OAuth. Its portable baseline is the
-standard Mastodon-compatible API; GoToSocial Plus may expose optional capabilities for
-faster event delivery, but polling remains a compatible fallback.
+Only the configured GTS Light account is supported. OAuth and HTTPS carry
+account and status data. Local notifications carry IDs into the event queue.
+Initial and manual repairs use the same queue and never start periodic polling.
 
 Pure Blog Plus keeps a durable, read-only local projection of public connected-account
 content and copies public media needed by that projection. While connected, source edits
@@ -56,9 +56,8 @@ same-directory temporary file and atomically renamed; slug/date changes and lega
 moves are committed or rolled back together. Deletes first move content and its legacy media to
 private trash before cleanup, so readers never observe half a rename or delete.
 
-Installation topology is deliberately independent: Pure Blog Plus and GoToSocial Plus can
-run on different hosts and be upgraded or disconnected separately. Unknown connector
-capabilities fail closed without preventing either component from starting.
+The event producer and consumer share a local notification inbox on the same host.
+They own separate data directories, credentials, sessions and databases.
 
 ## Extension boundary
 
@@ -74,9 +73,9 @@ are not part of the product architecture.
 ## Non-goals
 
 - Implement ActivityPub a second time in Pure Blog Plus.
-- Turn GoToSocial Plus into a long-form blog CMS.
-- Require GoToSocial Plus, Cloudflare, R2, GitHub Actions, or another hosted service.
-- Share credentials, sessions, a database, or a filesystem between the two products.
+- Turn GTS Light into a long-form blog CMS.
+- Require GTS Light, Cloudflare, R2, GitHub Actions, or another hosted service.
+- Share credentials, sessions, a database, or private storage between the two products.
 - Add multi-author or multiple-connected-account behavior without a fischr.org requirement.
 - Move fischr.org-specific rendering, infrastructure, or migration rules into the CMS core.
 - Provide a general installation, support, plugin-compatibility, or in-app update promise.

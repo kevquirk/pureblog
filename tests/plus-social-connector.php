@@ -18,7 +18,7 @@ function social_test_remove_tree(string $path): void
 $root = sys_get_temp_dir() . '/pureblog-social-' . bin2hex(random_bytes(8));
 define('PUREBLOG_PLUS_DATA_PATH', $root . '/plus');
 $requests = [];
-$statusGeneration = 1;
+putenv('PUREBLOG_GTS_LIGHT_ORIGIN=https://example.social');
 $revokeFails = false;
 
 try {
@@ -44,7 +44,7 @@ try {
         if (str_contains($url, 'broken')) throw new RuntimeException('Synthetic archive failure.');
         return 'https://blog.example/content/media/social/' . hash('sha256', $url) . '.jpg';
     };
-    $GLOBALS['_pureblog_social_requester'] = static function (string $method, string $url, array $options) use (&$requests, &$statusGeneration, &$revokeFails): array {
+    $GLOBALS['_pureblog_social_requester'] = static function (string $method, string $url, array $options) use (&$requests, &$revokeFails): array {
         $requests[] = [$method, $url, $options];
         $payload = [];
         if (str_ends_with($url, '/api/v1/apps')) {
@@ -56,38 +56,6 @@ try {
             $payload = [];
         } elseif (str_ends_with($url, '/api/v1/accounts/verify_credentials')) {
             $payload = ['id' => 'account-1', 'acct' => 'rene@example.social', 'url' => 'https://example.social/@rene'];
-        } elseif (str_contains($url, '/api/v1/accounts/account-1/statuses')) {
-            $payload = $statusGeneration === 1 ? [[
-                'id' => '102', 'uri' => 'tag:example,102', 'url' => 'https://example.social/@rene/102',
-                'account' => ['id' => 'account-1'],
-                'content' => '<p>First<br>status</p>', 'spoiler_text' => '', 'visibility' => 'public',
-                'created_at' => '2026-11-15T10:00:00Z', 'edited_at' => null,
-                'media_attachments' => [['type' => 'image', 'url' => 'https://media.example/one.jpg', 'description' => 'One']],
-            ], [
-                'id' => '101', 'uri' => 'tag:example,101', 'url' => 'https://example.social/@rene/101',
-                'account' => ['id' => 'account-1'],
-                'content' => '<p>Broken image survives</p>', 'spoiler_text' => '', 'visibility' => 'unlisted',
-                'created_at' => '2026-11-15T09:00:00Z', 'edited_at' => null,
-                'media_attachments' => [['type' => 'image', 'url' => 'https://media.example/broken.jpg', 'description' => 'Broken']],
-            ], [
-                'id' => '100', 'url' => 'https://example.social/@rene/100', 'content' => 'Private',
-                'account' => ['id' => 'account-1'],
-                'visibility' => 'private', 'created_at' => '2026-11-15T08:00:00Z', 'media_attachments' => [],
-            ], [
-                'id' => '099', 'url' => 'https://example.social/@other/099', 'content' => 'Foreign',
-                'account' => ['id' => 'account-2'], 'visibility' => 'public', 'created_at' => '2026-11-15T07:00:00Z',
-                'media_attachments' => [['type' => 'image', 'url' => 'https://media.example/foreign.jpg', 'description' => 'Foreign']],
-            ], [
-                'id' => '098', 'url' => 'https://example.social/@rene/098', 'content' => 'Boost',
-                'account' => ['id' => 'account-1'], 'reblog' => ['id' => 'foreign-original'], 'visibility' => 'public',
-                'created_at' => '2026-11-15T06:00:00Z',
-                'media_attachments' => [['type' => 'image', 'url' => 'https://media.example/boost.jpg', 'description' => 'Boost']],
-            ]] : [[
-                'id' => '102', 'uri' => 'tag:example,102', 'url' => 'https://example.social/@rene/102',
-                'account' => ['id' => 'account-1'],
-                'content' => '<p>Edited status</p>', 'spoiler_text' => '', 'visibility' => 'public',
-                'created_at' => '2026-11-15T10:00:00Z', 'edited_at' => '2026-11-15T11:00:00Z', 'media_attachments' => [],
-            ]];
         } elseif (str_contains($url, '/api/v1/statuses/announcement-1') && $method === 'DELETE') {
             $payload = ['id' => 'announcement-1'];
         } elseif (str_ends_with($url, '/api/v1/statuses') && $method === 'POST') {
@@ -101,7 +69,7 @@ try {
     };
 
     social_test_assert(plus_has_capability('social.connector', 1, 0), 'Social capability missing.');
-    $authorization = social_begin_connection('https://example.social');
+    $authorization = social_begin_connection();
     parse_str((string) parse_url($authorization, PHP_URL_QUERY), $authorizationQuery);
     social_test_assert(($authorizationQuery['state'] ?? '') !== '', 'OAuth state missing.');
     try {
@@ -113,7 +81,7 @@ try {
     $connection = social_complete_connection('code', (string) $authorizationQuery['state']);
     social_test_assert(social_connected($connection), 'OAuth connection was not persisted.');
     social_test_assert(count(social_syndication_targets()) === 1, 'Connected account was not advertised as a syndication target.');
-    $replacementAuthorization = social_begin_connection('https://example.social', 900);
+    $replacementAuthorization = social_begin_connection(900);
     parse_str((string) parse_url($replacementAuthorization, PHP_URL_QUERY), $replacementQuery);
     social_test_assert(social_connected(), 'Starting a replacement discarded the active connection.');
     try {
@@ -131,7 +99,30 @@ try {
     ]);
     social_test_assert(count($requests) === $staleRequestCount, 'A stale account-bound announcement job reached the API.');
 
-    social_test_assert(social_sync(1000) === 2, 'Initial status synchronization count is wrong.');
+    try {
+        social_api_request('GET', '/api/v1/accounts/verify_credentials', [], ['instance_url' => 'https://other.invalid']);
+        throw new RuntimeException('Alternate server accepted.');
+    } catch (RuntimeException $error) {
+        social_test_assert(str_contains($error->getMessage(), 'configured GTS Light'), 'Wrong origin guard.');
+    }
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
+    $first = str_repeat('D', 26);
+    $second = str_repeat('E', 26);
+    $status = ['id' => $first, 'account' => ['id' => 'account-1'], 'visibility' => 'public',
+        'url' => 'https://example.social/@rene/' . $first, 'created_at' => '2026-11-15T10:00:00Z',
+        'content' => '<p>First<br>status</p>', 'media_attachments' => [['type' => 'image', 'url' => 'https://media.example/one.jpg']]];
+    $other = ['id' => $second, 'url' => 'https://example.social/@rene/' . $second,
+        'created_at' => '2026-11-15T09:00:00Z', 'visibility' => 'unlisted', 'media_attachments' => []] + $status;
+    $send = static fn(array $posts): array => social_apply_events(['account' => 'account-1', 'posts' => $posts]);
+    social_test_assert($send([$first => $status, $second => $other])['updated'] === 2, 'Initial event count.');
+    $broken = $status;
+    $broken['media_attachments'][0]['url'] = 'https://media.example/broken.jpg';
+    try {
+        $send([$first => $broken]);
+        throw new RuntimeException('Incomplete media acknowledged.');
+    } catch (RuntimeException $error) {
+        social_test_assert(str_contains($error->getMessage(), 'Incomplete Plus media'), 'Media failure must remain retryable.');
+    }
     $statuses = social_statuses();
     social_test_assert(count($statuses) === 2, 'Public projection contains the wrong statuses.');
     social_test_assert(array_unique(array_column($statuses, 'author_id')) === ['account-1'], 'A foreign or unattributed status entered the personal archive.');
@@ -143,14 +134,24 @@ try {
     plus_database()->prepare('INSERT INTO plus_social_media (archive_id,remote_url,local_url,created_at) VALUES (?,?,?,?)')
         ->execute([social_active_archive_id(), 'https://media.example/stale.jpg', 'https://blog.example/content/media/social/stale.jpg', 1000]);
 
-    $statusGeneration = 2;
     $syncCount = static fn(): int => (int) plus_database()->query("SELECT COUNT(*) FROM plus_jobs WHERE type='social.sync'")->fetchColumn();
     $before = $syncCount();
-    social_test_assert($before > 0, 'Periodic mode did not queue social sync.');
+    social_test_assert($before > 0, 'Connection did not request initial reconciliation.');
     putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
-    social_test_assert(social_sync(1300) === 1, 'Updated status synchronization count is wrong.');
-    putenv('PUREBLOG_SOCIAL_EVENT_MODE');
+    $requestCount = count($requests);
+    $GLOBALS['_pureblog_social_reconcile'] = static fn(array $connection): int => $connection['account_id'] === 'account-1' ? 7 : 0;
+    social_test_assert(social_sync() === 7 && count($requests) === $requestCount && count(social_statuses()) === 2, 'Event repair must use the owner without destructive polling.');
+    unset($GLOBALS['_pureblog_social_reconcile']);
     social_test_assert($syncCount() === $before, 'Event mode scheduled another poll.');
+    $edit = ['content' => 'Edited status', 'media_attachments' => []] + $status;
+    try {
+        $send([$first => $edit, 'invalid' => null]);
+        throw new RuntimeException('Invalid status accepted.');
+    } catch (RuntimeException $error) {
+        social_test_assert($error->getMessage() === 'Invalid status identity', 'Unexpected batch failure.');
+    }
+    social_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_social_media')->fetchColumn() === 0, 'Partial batch left stale media.');
+    social_test_assert($send([$first => $edit, $second => null])['updated'] === 1, 'Replay duplicated edits or missed withdrawal.');
     $statuses = social_statuses();
     social_test_assert(count($statuses) === 1 && $statuses[0]['content_text'] === 'Edited status', 'Remote updates and deletions were not reconciled.');
     social_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_social_media')->fetchColumn() === 0, 'Unreferenced social media mapping was not evicted.');
@@ -210,21 +211,46 @@ try {
     $requestCount = count($requests);
     social_test_assert(!social_connected(), 'Disconnect retained active credentials.');
     social_test_assert(count(social_statuses()) === 1, 'Disconnect removed the frozen projection.');
-    social_test_assert(social_sync(1500) === 0 && count($requests) === $requestCount, 'Disconnected archive continued polling.');
+    social_test_assert(social_sync() === 0 && count($requests) === $requestCount, 'Disconnected archive continued polling.');
     social_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_social_revocations')->fetchColumn() === 1, 'Failed token revocation was discarded.');
     $revokeFails = false;
     $revocationId = (int) plus_database()->query('SELECT id FROM plus_social_revocations')->fetchColumn();
     social_retry_revocation($revocationId);
     social_test_assert((int) plus_database()->query('SELECT COUNT(*) FROM plus_social_revocations')->fetchColumn() === 0, 'Deferred token revocation did not complete.');
 
-    $reconnectAuthorization = social_begin_connection('https://example.social', 1600);
+    $reconnectAuthorization = social_begin_connection(1600);
     parse_str((string) parse_url($reconnectAuthorization, PHP_URL_QUERY), $reconnectQuery);
     $reconnected = social_complete_connection('reconnect-code', (string) ($reconnectQuery['state'] ?? ''), 1601);
     social_test_assert(social_connected($reconnected), 'Reconnect did not restore an active account.');
     social_test_assert(count(social_statuses()) === 1, 'Reconnect removed the frozen projection.');
-    social_test_assert(social_sync(1602) === 1, 'Reconnected account did not resume polling.');
+    social_test_assert(social_active_archive_id() > 0, 'Reconnected account has no archive.');
 
-    echo "PASS: social OAuth state, one-account connection, polling, media isolation, projection updates, announcement deletion, frozen disconnect and reconnect\n";
+    $eventId = str_repeat('B', 26);
+    $batch = ['account' => 'account-1', 'posts' => [$eventId => [
+        'id' => $eventId, 'account' => ['id' => 'account-1'], 'visibility' => 'public',
+        'url' => 'https://example.social/@rene/' . $eventId, 'content' => 'Own photo reply',
+        'in_reply_to_id' => '102', 'in_reply_to_account_id' => 'account-1',
+        'created_at' => '2026-11-15T12:00:00Z',
+    ]]];
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
+    social_test_assert(social_apply_events($batch)['updated'] === 0, 'Unverified reply was imported.');
+    $batch['approved'] = [$eventId => true];
+    social_test_assert(social_apply_events($batch)['updated'] === 1, 'Verified reply was lost.');
+    social_test_assert(social_apply_events($batch)['updated'] === 0, 'Replay should be idempotent.');
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE');
+    try {
+        social_sync();
+        throw new RuntimeException('Standalone polling replaced the event archive.');
+    } catch (RuntimeException $error) {
+        social_test_assert(str_contains($error->getMessage(), 'event worker'), 'Unexpected event guard failure.');
+    }
+    social_test_assert(count(social_statuses()) === 2, 'Event projection changed without its owner.');
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE=1');
+    $batch['posts'][$eventId]['visibility'] = 'private';
+    social_test_assert(social_apply_events($batch)['updated'] === 1 && count(social_statuses()) === 1, 'Private edit was retained.');
+    putenv('PUREBLOG_SOCIAL_EVENT_MODE');
+
+    echo "PASS: social OAuth state, one-account connection, GTS Light events, media isolation, projection updates, announcement deletion, frozen disconnect and reconnect\n";
 } finally {
     unset($GLOBALS['_pureblog_social_public_ips'], $GLOBALS['_pureblog_social_media_archiver'], $GLOBALS['_pureblog_social_requester']);
     social_test_remove_tree($root);

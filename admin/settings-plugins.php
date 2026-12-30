@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (save_config($config)) {
             $notice = t('admin.settings.plugins.notice_saved');
             $config = load_config(true);
-            plus_emit_plugin_event('configuration.saved', [$config, $previousConfig], $config);
+            personal_photo_gallery_notify('personal_photo_gallery_event_configuration_saved', $config, $previousConfig);
         } else {
             $errors[] = t('admin.settings.plugins.error_save');
         }

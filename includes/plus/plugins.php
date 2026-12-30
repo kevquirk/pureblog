@@ -21,9 +21,6 @@ function plus_register_plugin(array $plugin): void
     $apiVersion = (int) ($plugin['api_version'] ?? 0);
     $capabilities = $plugin['capabilities'] ?? [];
     $settings = $plugin['settings'] ?? [];
-    $events = $plugin['events'] ?? [];
-    $adminPages = $plugin['admin_pages'] ?? [];
-
     if (preg_match('/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/', $id) !== 1) {
         throw new InvalidArgumentException('Invalid plugin identifier.');
     }
@@ -33,7 +30,7 @@ function plus_register_plugin(array $plugin): void
     if ($apiVersion !== PUREBLOG_PLUGIN_API_VERSION) {
         throw new RuntimeException('Plugin API is incompatible: ' . $id);
     }
-    if (!is_array($capabilities) || !is_array($settings) || !is_array($events) || !is_array($adminPages)) {
+    if (!is_array($capabilities) || !is_array($settings)) {
         throw new InvalidArgumentException('Invalid plugin contract: ' . $id);
     }
     foreach ($capabilities as $capability => $handler) {
@@ -55,29 +52,12 @@ function plus_register_plugin(array $plugin): void
             throw new InvalidArgumentException('Invalid plugin select setting: ' . $id);
         }
     }
-    foreach ($events as $event => $handler) {
-        if (!is_string($event)
-            || preg_match('/^[a-z][a-z0-9]*(?:\.[a-z0-9_]+)+$/', $event) !== 1
-            || !is_callable($handler)) {
-            throw new InvalidArgumentException('Invalid plugin event: ' . $id);
-        }
-    }
-    foreach ($adminPages as $page) {
-        if (!is_array($page)
-            || preg_match('/^[a-z][a-z0-9-]*$/', (string) ($page['id'] ?? '')) !== 1
-            || preg_match('#^admin/[a-z0-9-]+\.php$#', (string) ($page['path'] ?? '')) !== 1
-            || trim((string) ($page['label'] ?? '')) === '') {
-            throw new InvalidArgumentException('Invalid plugin admin page: ' . $id);
-        }
-    }
     if (isset($GLOBALS['_pureblog_plus_plugins'][$id])) {
         throw new LogicException('Plugin already registered: ' . $id);
     }
     $plugin['description'] = trim((string) ($plugin['description'] ?? ''));
     $plugin['capabilities'] = $capabilities;
     $plugin['settings'] = $settings;
-    $plugin['events'] = $events;
-    $plugin['admin_pages'] = $adminPages;
     $GLOBALS['_pureblog_plus_plugins'][$id] = $plugin;
 }
 
@@ -94,59 +74,6 @@ function plus_load_bundled_plugins(): void
         }
         require $path;
     }
-}
-
-function plus_emit_plugin_event(string $event, array $arguments = [], ?array $config = null): void
-{
-    $config ??= load_config();
-    foreach (plus_enabled_plugin_ids($config) as $id) {
-        $handler = plus_plugins()[$id]['events'][$event] ?? null;
-        if (!is_callable($handler)) continue;
-        try {
-            $handler(...$arguments);
-        } catch (Throwable $error) {
-            error_log('Pure Blog plugin event failed (' . $id . ', ' . $event . '): ' . $error->getMessage());
-        }
-    }
-}
-
-function plus_dispatch_public_route(string $requestPath, ?array $config = null): bool
-{
-    $config ??= load_config();
-    foreach (plus_enabled_plugin_ids($config) as $id) {
-        $handler = plus_plugins()[$id]['capabilities']['site.route'] ?? null;
-        if (is_callable($handler) && $handler($requestPath) === true) return true;
-    }
-    return false;
-}
-
-function plus_public_route_matches(string $requestPath, ?array $config = null): bool
-{
-    $config ??= load_config();
-    foreach (plus_enabled_plugin_ids($config) as $id) {
-        $handler = plus_plugins()[$id]['capabilities']['site.route_match'] ?? null;
-        if (is_callable($handler) && $handler($requestPath) === true) return true;
-    }
-    return false;
-}
-
-/** @return list<array{id:string,path:string,label:string,icon:string,plugin_id:string}> */
-function plus_plugin_admin_pages(?array $config = null): array
-{
-    $config ??= load_config();
-    $pages = [];
-    foreach (plus_enabled_plugin_ids($config) as $id) {
-        foreach ((array) (plus_plugins()[$id]['admin_pages'] ?? []) as $page) {
-            $labelKey = trim((string) ($page['label_key'] ?? ''));
-            $pages[] = [
-                'id' => (string) $page['id'], 'path' => (string) $page['path'],
-                'label' => $labelKey !== '' ? t($labelKey) : (string) $page['label'],
-                'icon' => preg_replace('/[^a-z0-9-]/', '', (string) ($page['icon'] ?? '')) ?: 'file-text',
-                'plugin_id' => $id,
-            ];
-        }
-    }
-    return $pages;
 }
 
 /** @return array<string,array<string,mixed>> */
